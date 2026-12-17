@@ -1,0 +1,91 @@
+# ☀️ Dhoop
+
+**Would you walk 22 seconds longer to spend 65 fewer seconds in the shade?**
+
+Dhoop helps students at IIT Delhi choose a sunnier winter walk between classes. Pick two landmarks, a departure time and up to two extra minutes. Dhoop compares nearby paths and shows whether the detour is worth taking.
+
+[**Open Dhoop**](https://dhoop.amplify.app/) · [Try the afternoon walk](https://dhoop.amplify.app/?from=1&to=5&budget=2&time=905) · [Compare at noon](https://dhoop.amplify.app/?from=1&to=5&budget=2&time=720) · [Winter Hacks 2026](https://www.wemakedevs.org/aws/winter)
+
+[![The Dhoop planner shows two routes from Central Library to Lecture Hall Complex. The recommended route spends 95% of the walk in sunlight.](docs/dhoop.png)](https://dhoop.amplify.app/)
+
+## One walk, two very different afternoons
+
+At **3:05 PM IST** on 19 December 2026, the model puts most of the fastest route’s shade along the approach to the Lecture Hall Complex. A path one block over gets more sun.
+
+| From Central Library to Lecture Hall Complex | Fastest | Dhoop |
+| --- | ---: | ---: |
+| Distance | 222 m | 251 m |
+| Walking time | 2m 51s | 3m 13s |
+| Time in sunlight | 1m 36s | 3m 03s |
+| Time in shade | 1m 15s | 10s |
+| Share in direct sun | 56% | **95%** |
+
+At [noon](https://dhoop.amplify.app/?from=1&to=5&budget=2&time=720), the fastest walk already gets about 90% sun. Dhoop keeps it. These are clear-sky estimates for one winter day.
+
+### Try it in a minute
+
+- **Set a deadline.** Switch *Extra walking* to *None*, then *+1 min*. The dashed line shows the fastest alternative. Gold and blue show sunlight and shade on the recommended path at departure.
+- **Change the time.** Drag the slider or play the day. Each bar shows the sunlit share of the walk recommended at that time. *Sunniest* jumps to the highest share.
+- **Inspect a spot.** In *Explore map*, tap a courtyard and watch the shadow move. Keyboard users can focus the map, pan with the arrow keys and press Enter to inspect the centre.
+- **Share a walk.** The link preserves the stops, departure time and detour budget. Try [Mittal Sports Complex to Lecture Hall Complex at 2:35 PM](https://dhoop.amplify.app/?from=0&to=5&budget=2&time=875).
+
+## What runs on AWS
+
+[AWS Amplify Hosting](https://aws.amazon.com/amplify/) in Mumbai builds and serves Dhoop. The production source ZIP contains the raw campus extract and preprocessing code. During the build, Amplify generates the walking graph and sunlight tables, runs the tests, type-checks the app and publishes the Vite output. The browser can then compare departures without calling a routing, weather or map API.
+
+```mermaid
+flowchart LR
+  subgraph AWS["AWS Amplify build · Mumbai"]
+    A[OpenStreetMap extract] --> B[Candidate walks]
+    A --> C[Building footprints]
+    D[SunCalc] --> E[Projected shadows]
+    C --> E
+    B --> F[Sunlight by segment and time]
+    E --> F
+    F --> G[Tests and Vite build]
+  end
+  G --> H[Amplify Hosting]
+  H --> I[Interactive map and route scoring in the browser]
+```
+
+### How a route earns the recommendation
+
+1. **Find viable walks.** The [graph builder](src/core/graph.ts) joins paths at shared OpenStreetMap node IDs. Dijkstra finds the shortest walk. Yen’s algorithm supplies up to 12 loop-free candidates per pair within the maximum detour.
+2. **Project each building.** [SunCalc](src/core/sun.ts) supplies the sun’s elevation and bearing. On flat ground a building of height `h` casts a shadow of length `h / tan(elevation)`. The [shadow engine](src/core/shadow.ts) sweeps each wall away from the sun, preserving concave footprints and courtyards.
+3. **Measure exposure.** The [preprocessor](scripts/prepare-map.ts) samples the 107 candidate segments at intervals of at most one metre. It stores a byte per segment for each of 85 five-minute samples and three height scenarios. The extra half-hour covers walks starting at 3:30 PM.
+4. **Follow the walker.** The [scorer](src/core/routes.ts) assumes 1.3 m/s and interpolates sunlight at the expected time the walker reaches each segment’s midpoint. It minimises shaded seconds within the time limit. A detour must add sunlight and save at least 15 seconds of shade. Ties favour the quicker route.
+
+## What could change the result?
+
+Only 18 of 182 closed building outlines in the central study area include height or floor data. Dhoop uses mapped heights first, then three metres per floor. It tests ordinary buildings of unknown height at 6, 9 and 12 metres. For the featured walk, the same route wins in all three scenarios, while estimated sunlight ranges from **2m 16s to 3m 03s**. A warning appears when the route choice changes.
+
+This prototype covers **six landmarks** and departures from **9 AM to 3:30 PM IST** on one fixed day. It estimates building shade on flat ground. Clouds, fog, trees and temperature are outside the model. The search is limited to the candidates checked. Stops are nearby path nodes, and routes may include steps or service roads. Entrances and access have not been verified on site.
+
+## Run locally
+
+Use **Node.js 24** and npm. The repository includes the map extract. No AWS credentials or map keys are needed.
+
+```sh
+git clone https://github.com/RMukherjee007/Dhoop.git
+cd Dhoop
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. The first run generates the map and exposure data in `src/generated/`. Later runs reuse the exposure cache until the inputs or calculation code change.
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Run 20 tests, including a sweep of 30 directed trips × 79 departures × 3 budgets |
+| `npm run check-routes` | Compare one- and three-metre sampling and find examples stable across height assumptions |
+| `npm run build` | Type-check the app and build `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run release` | Test, build and package separate source and static ZIPs for Amplify |
+
+For a source deployment, use `release/dhoop-source.zip` with build enabled, install with `npm ci`, run `npm test && npm run build`, and publish `dist`. See [amplify.yml](amplify.yml) and the [AWS upload guide](https://docs.aws.amazon.com/amplify/latest/userguide/manual-deploys.html). The static ZIP is an alternative for prebuilt hosting.
+
+## Credits
+
+Built for **[WeMakeDevs Winter Hacks 2026](https://www.wemakedevs.org/aws/winter)** with React, TypeScript, Vite, Vitest, SunCalc, Lucide and DM Sans. OpenAI Codex assisted with implementation, testing, deployment and documentation.
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See [data provenance](data/README.md) and [third-party notices](docs/THIRD_PARTY.md).

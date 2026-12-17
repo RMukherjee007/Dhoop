@@ -1,0 +1,33 @@
+{
+  "name": "dhoop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "prepare-map": "node scripts/prepare-map.ts",
+    "dev": "npm run prepare-map && vite",
+    "build": "npm run prepare-map && tsc --noEmit && vite build",
+    "test": "npm run prepare-map && vitest run",
+    "preview": "vite preview",
+    "check-routes": "node scripts/prepare-map.ts --check",
+    "release": "sh scripts/package-release.sh"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5",
+    "lucide-react": "1.24.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "suncalc": "2.1.4"
+  },
+  "devDependencies": {
+    "@types/node": "25.9.3",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "4.1.8"
+  }
+}

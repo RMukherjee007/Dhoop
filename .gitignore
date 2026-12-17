@@ -1,0 +1,11 @@
+node_modules/
+dist/
+src/generated/
+.DS_Store
+.env*
+*.log
+release/
+
+# Local hackathon planning and recording materials
+/DHOOP_PLAN.md
+/submission/
