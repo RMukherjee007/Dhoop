@@ -1,0 +1,48 @@
+name: Refresh station observations
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stations.yml', 'scripts/refresh-stations.ts']
+permissions:
+  contents: write
+concurrency: station-refresh
+jobs:
+  refresh:
+    if: github.repository == 'RMukherjee007/Dhoop' && github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Preserve recent observations during partial outages
+        run: |
+          if git ls-remote --exit-code origin refs/heads/station-data; then
+            git fetch --depth=1 origin refs/heads/station-data:refs/remotes/origin/station-data
+            git show FETCH_HEAD:stations.json > "$RUNNER_TEMP/stations.json"
+          fi
+      - name: Collect public PM2.5 observations
+        env:
+          OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/scripts/refresh-stations.ts"
+      - name: Publish only the data file when changed
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git show-ref --verify --quiet refs/remotes/origin/station-data; then
+            git switch -c station-data origin/station-data
+          else
+            git switch --orphan station-data
+          fi
+          cp "$RUNNER_TEMP/stations.json" .
+          git add stations.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh campus observations"
+            git push origin HEAD:station-data
+          fi

@@ -15,6 +15,7 @@ import {
   type Forecast,
   type Report,
 } from './core/practice'
+import { loadStations, nearest, type Station } from './core/stations'
 import './practice.css'
 
 function label(time: string) {
@@ -36,7 +37,7 @@ function Practice({ close }: { close: () => void }) {
   const [retry, bump] = useState(0)
   const [chosen, choose] = useState('')
   const [day, pick] = useState('')
-  const [reports, save] = useState<(Report | null)[]>([null, null])
+  const [manual, save] = useState<(Report | null)[]>([null, null])
   useEffect(() => {
     const id = setInterval(() => tick(Date.now()), 60000)
     return () => clearInterval(id)
@@ -66,7 +67,24 @@ function Practice({ close }: { close: () => void }) {
     () => (selected ? fields.map((g) => sunlight(g, selected.time, site, campus.buildings)) : []),
     [fields, selected, site, campus],
   )
-  const lower = compareReports(reports, now)
+  const [stations, update] = useState<Station[]>()
+  const interval = Math.floor(now / 900000)
+  useEffect(() => {
+    let active = true
+    loadStations().then((rows) => {
+      if (active) update(rows)
+    })
+    return () => {
+      active = false
+    }
+  }, [interval, retry])
+  const automatic = fields.map((g) => nearest(stations ?? [], g, now))
+  const reports = manual.map((r, i) => r ?? automatic[i])
+  const shared = !manual.some(Boolean) && automatic[0] && automatic[0].id === automatic[1]?.id
+  const comparable =
+    manual.every(Boolean) ||
+    (!manual.some(Boolean) && !shared && automatic[0]?.source === automatic[1]?.source)
+  const lower = comparable ? compareReports(reports, now) : null
   const high = selected?.aqi != null && selected.aqi > 100
   return (
     <>
@@ -159,12 +177,17 @@ function Practice({ close }: { close: () => void }) {
         )}
         <h3>Compare grounds {selected && '· ' + label(selected.time)}</h3>
         <p>
-          Check pitch access first. Add local PM2.5 readings below to compare recent air at each
-          ground.
+          {!stations
+            ? 'Checking nearby monitors…'
+            : shared
+              ? 'One monitor covers both grounds. Its reading cannot distinguish them.'
+              : 'Latest observed PM2.5 within 25 km. Check pitch access before practice.'}
         </p>
         <div className="air-fields">
           {fields.map(([name, , , way], i) => {
             const r = reports[i]
+            const auto = manual[i] ? null : automatic[i]
+            const fallback = !r || quality(r, now) !== 'Recent & nearby'
             return (
               <div key={way}>
                 <a
@@ -184,16 +207,33 @@ function Practice({ close }: { close: () => void }) {
                   <p>
                     <b>{r.pm} µg/m³</b> · {r.name}
                     <br />
-                    {r.km} km · {date(r.time.slice(0, 10))} {r.time.slice(11)} IST ·{' '}
+                    {r.km.toFixed(1)} km · {date(r.time.slice(0, 10))} {r.time.slice(11)} IST ·{' '}
                     {Math.floor((now - stamp(r.time)) / 60000)} min ago
                     <br />
                     {quality(r, now)}
+                    <br />
+                    {auto ? auto.source + ' · ' + auto.provider : 'Manual report'}
                   </p>
                 ) : (
-                  <p>No station report yet</p>
+                  <p>{stations ? 'No recent station in range' : 'Checking reports…'}</p>
+                )}
+                {fallback && selected && (
+                  <p className="air-fallback">
+                    Campus forecast · {label(selected.time)}
+                    <br />
+                    <b>{selected.pm.toFixed(1)} µg/m³</b>
+                  </p>
+                )}
+                {manual[i] && (
+                  <button
+                    className="air-action"
+                    onClick={() => save(manual.map((v, j) => (i === j ? null : v)))}
+                  >
+                    Use automatic
+                  </button>
                 )}
                 <details>
-                  <summary>{r ? 'Edit' : 'Add'} station report</summary>
+                  <summary>{manual[i] ? 'Edit report' : 'Enter manually'}</summary>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault()
@@ -207,7 +247,7 @@ function Practice({ close }: { close: () => void }) {
                       const t = Date.now()
                       if (quality(report, t) === 'Invalid') return
                       tick(t)
-                      save(reports.map((v, j) => (i === j ? report : v)))
+                      save(manual.map((v, j) => (i === j ? report : v)))
                       e.currentTarget.closest('details')!.open = false
                     }}
                   >
@@ -265,9 +305,19 @@ function Practice({ close }: { close: () => void }) {
             buildings, ignoring trees and clouds.
           </p>
           <p>
-            Enter comparable readings from two different monitors. We use reports within 5 km and
-            one hour, at most 30 minutes apart. These are comparison heuristics. Reports stay in
-            this panel until closed. Grounds © OpenStreetMap contributors.
+            Automatic readings via{' '}
+            <a href="https://openaq.org/" target="_blank" rel="noreferrer">
+              OpenAQ
+            </a>{' '}
+            and{' '}
+            <a href="https://sensor.community/" target="_blank" rel="noreferrer">
+              Sensor.Community
+            </a>{' '}
+            (ODbL). Availability varies. A shared station cannot rank two grounds. Forecasts cover
+            the whole campus. We compare two distinct reports from the same feed or two manual
+            entries within 5 km and one hour, at most 30 minutes apart. These are comparison
+            heuristics. Manual reports stay in this panel until closed. Grounds © OpenStreetMap
+            contributors.
           </p>
         </details>
       </div>

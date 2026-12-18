@@ -14,9 +14,13 @@ Open **Clear Air** on any campus to compare upcoming one-hour practice sessions 
 
 Each campus has two candidate grounds linked to OpenStreetMap. The ground comparison samples building shadows at five points at mid-session using the actual forecast date. Check pitch suitability and access locally. The walking demo continues to use its fixed winter date.
 
-Air forecasts are regional. To compare local observations, enter two station names, distances, report times and comparable PM2.5 readings. Only distinct stations within 5 km, at most an hour old and within 30 minutes of each other qualify. These are display heuristics, not safety thresholds. Reports stay in memory until the dialog closes and work even if forecasts fail.
+**Station observations.** A [scheduled workflow](.github/workflows/stations.yml) checks all four campuses hourly and publishes a small [JSON snapshot](https://raw.githubusercontent.com/RMukherjee007/Dhoop/station-data/stations.json) on a separate branch. The panel caches it for 15 minutes. It prioritises recent monitors near each ground. Distant or older observations are labelled and the campus forecast fills gaps. Observations expire after 24 hours. A shared sensor never breaks a tie.
 
-Opening the panel requests [Open-Meteo air quality](https://open-meteo.com/en/docs/air-quality-api) (CAMS Global / CAMS ENSEMBLE) and [weather](https://open-meteo.com/en/docs) using the public campus centre. The browser caches forecasts for an hour. No device location, API key or paid backend is used. The hosted APIs have [noncommercial usage limits](https://open-meteo.com/en/terms).
+The collector uses outdoor SDS011 sensors from [Sensor.Community](https://sensor.community/) (ODbL) and, when the repository secret `OPENAQ_API_KEY` is configured, up to four fixed monitors per campus from [OpenAQ](https://docs.openaq.org/) and the named providers. Sensor coverage varies. The workflow uses standard public GitHub Actions runners and skips private repositories. After adding a key, run **Refresh station observations** or wait for the next scheduled run.
+
+To override the automatic readings, enter comparable reports manually for both grounds. Only distinct stations within 5 km, at most an hour old and within 30 minutes of each other qualify. These are display heuristics, not safety thresholds. Manual reports stay in memory until the dialog closes and work even if forecasts fail.
+
+Opening the panel requests [Open-Meteo air quality](https://open-meteo.com/en/docs/air-quality-api) (CAMS Global / CAMS ENSEMBLE) and [weather](https://open-meteo.com/en/docs) using the public campus centre. The browser caches forecasts for an hour. No device location, browser API key or paid backend is used. The hosted APIs have [noncommercial usage limits](https://open-meteo.com/en/terms).
 
 ## Choose a campus
 
