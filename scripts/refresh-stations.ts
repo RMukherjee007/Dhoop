@@ -59,6 +59,27 @@ export function community(rows: Community[]): Station[] {
       }
     })
 }
+// Multiple refreshes of one observation do not create extra points.
+export function rolling(rows: Station[], now: number) {
+  const latest = recent(rows, now)
+  return latest.map((s) => {
+    const samples = new Map<number, number>()
+    for (const row of rows) {
+      if (row.id !== s.id) continue
+      for (const [at, pm] of [...(row.history ?? []), [row.at, row.pm]]) {
+        if (
+          Number.isFinite(at) &&
+          at <= s.at &&
+          at > now - 86400000 &&
+          Number.isFinite(pm) &&
+          pm >= 0
+        )
+          samples.set(at, pm)
+      }
+    }
+    return { ...s, history: [...samples].sort((a, b) => a[0] - b[0]).slice(-96) }
+  })
+}
 export function recent(rows: Station[], now: number) {
   const unique = new Map<string, Station>()
   for (const r of rows) {
@@ -141,10 +162,15 @@ async function run() {
     }
   }
   if (!successful) throw Error('No feeds reached')
-  const output = recent(rows, Date.now())
-  console.log(output.length, 'stations within last day')
+  const output = rolling(rows, Date.now())
+  console.log(
+    output.length,
+    'stations within last day, including',
+    output.filter((s) => s.source === 'OpenAQ').length,
+    'OpenAQ',
+  )
   writeFileSync(file, JSON.stringify(output) + '\n')
   if (key && !openFeeds)
-    throw Error('No OpenAQ feed reached. Check the repository secret and API status.')
+    console.warn('No OpenAQ feed reached. Check the repository secret and API status.')
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await run()

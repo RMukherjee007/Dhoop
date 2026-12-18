@@ -9,6 +9,7 @@ export type Station = {
   lat: number
   lon: number
   pm: number
+  history?: [number, number][]
   at: number
 }
 export type Reading = Report & Pick<Station, 'id' | 'provider' | 'source'>
