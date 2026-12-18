@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Sun } from 'lucide-react'
+import { Sun } from './icons'
 import { compare } from './core/routes'
 import { clock, end, meridiem, start, step } from './core/sun'
 import type { Trip } from './Planner'

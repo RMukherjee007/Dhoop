@@ -6,7 +6,7 @@
   "scripts": {
     "prepare-map": "node scripts/prepare-map.ts",
     "dev": "npm run prepare-map && vite",
-    "build": "npm run prepare-map && tsc --noEmit && vite build",
+    "build": "npm run prepare-map && tsc --noEmit && vite build && node scripts/check-dist.ts",
     "test": "npm run prepare-map && vitest run",
     "preview": "vite preview",
     "check-routes": "node scripts/prepare-map.ts --check",

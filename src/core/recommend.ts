@@ -9,14 +9,41 @@ export function confidence(r: Report | null, now: number) {
   return { score, label: score >= 80 ? 'High' : 'Moderate' }
 }
 
+// WMO weather codes. A visibility estimate alone cannot identify the cause.
+export function weatherName(code: Hour['code']) {
+  if (code == null) return 'Unknown'
+  if (code === 45 || code === 48) return 'Fog'
+  if ([95, 96, 99].includes(code)) return 'Thunderstorm'
+  if ([56, 57, 66, 67].includes(code)) return 'Freezing rain'
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return 'Snow'
+  if ([51, 53, 55].includes(code)) return 'Drizzle'
+  if ([61, 63, 65, 80, 81, 82].includes(code)) return 'Rain'
+  return ['Clear', 'Mostly clear', 'Partly cloudy', 'Overcast'][code] ?? 'Unknown'
+}
+export function outlook(h: Hour) {
+  const weather = weatherName(h.code)
+  const flags: string[] = []
+  if (h.aqi != null && h.aqi > 100) flags.push('US AQI above 100')
+  if (h.visibility != null && h.visibility < 1000) flags.push('Visibility below 1 km')
+  if (['Fog', 'Thunderstorm', 'Freezing rain', 'Snow', 'Rain', 'Drizzle'].includes(weather))
+    flags.push(weather + ' forecast')
+  const missing = h.aqi == null || h.visibility == null || weather === 'Unknown'
+  return {
+    weather,
+    flags,
+    missing,
+    status: flags.length ? 'Review practice' : missing ? 'Partial forecast' : 'No forecast flags',
+  }
+}
 export function caution(h: Hour) {
-  return (h.aqi != null && h.aqi > 100) || (h.visibility != null && h.visibility < 1000)
+  return outlook(h).flags.length > 0
 }
 
 export function practiceHour(hours: Hour[]) {
   // Prefer an hour without a known caution. PM2.5 dominates within each group.
   const preferred = hours.filter((h) => !caution(h))
-  return best(preferred.length ? preferred : hours)
+  const complete = preferred.filter((h) => !outlook(h).missing)
+  return best(complete.length ? complete : preferred.length ? preferred : hours)
 }
 
 export function groundChoice(

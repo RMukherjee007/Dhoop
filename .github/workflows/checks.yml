@@ -1,0 +1,35 @@
+name: Check Dhoop release
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'public/**'
+      - 'data/**'
+      - 'index.html'
+      - 'package*.json'
+      - 'tsconfig.json'
+      - 'vite.config.ts'
+      - 'amplify.yml'
+      - '.github/workflows/checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dhoop-release-main
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.repository == 'RMukherjee007/Dhoop' && github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - name: Test, build and check both Amplify packages
+        run: npm run release

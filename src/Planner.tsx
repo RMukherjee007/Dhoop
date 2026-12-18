@@ -7,7 +7,7 @@ import {
   ChevronUp,
   Footprints,
   ArrowRight,
-} from 'lucide-react'
+} from './icons'
 import type { Comparison, Walk } from './core/routes'
 import type { Point } from './core/geo'
 import type { Shadow } from './core/shadow'

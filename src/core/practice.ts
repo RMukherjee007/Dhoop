@@ -29,6 +29,7 @@ export type Hour = {
   aqi: number | null
   temp: number | null
   cloud: number | null
+  code?: number | null
   visibility: number | null
 }
 type Feed = {
@@ -37,6 +38,7 @@ type Feed = {
   us_aqi?: number[]
   apparent_temperature?: number[]
   cloud_cover?: number[]
+  weather_code?: number[]
   visibility?: number[]
 }
 const num = (n: number | undefined, min = 0) =>
@@ -53,6 +55,7 @@ export function merge(air: Feed, weather?: Feed) {
       aqi: num(air.us_aqi?.[i]),
       temp: num(weather?.apparent_temperature?.[j], -100),
       cloud: num(weather?.cloud_cover?.[j]),
+      code: num(weather?.weather_code?.[j]),
       visibility: num(weather?.visibility?.[j]),
     })
   })
@@ -119,7 +122,7 @@ export function sunlight(g: Ground, time: string, site: Site, buildings: Buildin
 export type Forecast = { rows: Hour[]; fetched: number }
 const pending = new Map<string, Promise<Forecast>>()
 export function forecast(site: Site) {
-  const key = 'dhoop-air-v1-' + site.id
+  const key = 'dhoop-air-v2-' + site.id
   try {
     const cache = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (
@@ -150,9 +153,10 @@ export function forecast(site: Site) {
   }
   const request = Promise.all([
     feed('air-quality-api.open-meteo.com/v1/air-quality', 'pm2_5,us_aqi'),
-    feed('api.open-meteo.com/v1/forecast', 'apparent_temperature,cloud_cover,visibility').catch(
-      () => undefined,
-    ),
+    feed(
+      'api.open-meteo.com/v1/forecast',
+      'apparent_temperature,cloud_cover,visibility,weather_code',
+    ).catch(() => undefined),
   ])
     .then(([air, weather]) => {
       const rows = merge(air, weather)

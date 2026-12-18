@@ -17,7 +17,7 @@ import {
   Compass,
   MousePointerClick,
   ChevronDown,
-} from 'lucide-react'
+} from './icons'
 import '@fontsource-variable/dm-sans/index.css'
 import './style.css'
 import { CampusMap, type Layers } from './Map'

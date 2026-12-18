@@ -249,3 +249,99 @@ dialog.air {
 .air-score meter::-webkit-meter-optimum-value {
   background: #347b72;
 }
+.air .winter-status {
+  font-size: 13px;
+  margin: 10px 0;
+}
+.air .winter-status p {
+  margin: 3px 0 0;
+  color: inherit;
+}
+.air .hour-flag {
+  font-size: 10px;
+}
+.air .field-view {
+  margin: 18px 0;
+  border-top: 1px solid #dfe5df;
+  padding-top: 16px;
+}
+.field-canvas {
+  position: relative;
+  background: #f1eddb;
+  height: 202px;
+  overflow: hidden;
+  border-radius: 14px;
+  margin: 10px 0;
+}
+.field-canvas.regional {
+  background:
+    radial-gradient(#99b9b277 1px, transparent 1px) 0 0/15px 15px,
+    #edf5f4;
+}
+.field-canvas > svg {
+  display: block;
+}
+.air .field-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  border: 2px solid #235d54;
+  box-shadow: 0 3px 8px #203d372e;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 15px;
+}
+.air .field-pin[aria-pressed='true'] {
+  z-index: 1;
+  box-shadow:
+    0 0 0 4px #fff9,
+    0 4px 10px #17362d40;
+}
+.air .field-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.air .field-tabs button {
+  font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 8px;
+}
+.field-north,
+.field-credit,
+.field-scale,
+.field-empty {
+  position: absolute;
+  background: #fffffff0;
+  font-size: 11px;
+  font-weight: 650;
+  padding: 3px 5px;
+  border-radius: 5px;
+}
+.field-north {
+  right: 8px;
+  top: 7px;
+}
+.field-credit {
+  right: 6px;
+  bottom: 6px;
+}
+.field-scale {
+  left: 8px;
+  bottom: 8px;
+  white-space: nowrap;
+  padding: 2px 0;
+  text-align: center;
+  border-bottom: 2px solid #35594e;
+  border-radius: 0;
+}
+.field-empty {
+  left: 50%;
+  top: 64%;
+  width: max-content;
+  max-width: 90%;
+  text-align: center;
+  transform: translateX(-50%);
+}

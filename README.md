@@ -10,7 +10,9 @@ Dhoop helps students across four IIT campuses choose a sunnier winter walk betwe
 
 ## Clear Air Window
 
-Open **Clear Air** on any campus to compare upcoming one-hour practice sessions today and tomorrow (IST). The planner first looks for hours without known US AQI above 100 or visibility below 1 km, then minimises forecast PM2.5, breaking ties by cloud cover. If every hour has a warning it suggests postponing. Missing readings are labelled. Check US AQI, visibility, cloud cover and apparent temperature before choosing a time. The lowest value can still mean poor air.
+Open **Clear Air** on any campus to compare upcoming one-hour practice sessions today and tomorrow (IST). The planner first looks for hours without known US AQI above 100 or visibility below 1 km, fog, precipitation or thunderstorms. It prioritises complete checks, then minimises forecast PM2.5, breaking ties by cloud cover. If every hour has a warning it suggests postponing. Missing readings are labelled. Check US AQI, visibility, cloud cover and apparent temperature before choosing a time. The lowest value can still mean poor air.
+
+Choose **Grounds** to inspect either pitch on the campus map. **Stations** shows nearby reports on a separate north-up distance plot. Select a numbered marker or its label to see the reporting time, provider, PM2.5 and distance to both grounds. When the feed is empty, the panel explains the fallback.
 
 Each campus has two candidate grounds linked to OpenStreetMap. The ground comparison samples building shadows at five points at mid-session using the actual forecast date. Check pitch suitability and access locally. The walking demo continues to use its fixed winter date.
 
@@ -58,11 +60,11 @@ At [noon](https://dhoop.amplify.app/?from=1&to=5&budget=2&time=720), the fastest
 
 ## What runs on AWS
 
-[AWS Amplify Hosting](https://aws.amazon.com/amplify/) in Mumbai serves the prebuilt static ZIP. The local release script generates walking graphs and sunlight tables, runs the tests, type-checks the app and packages the Vite output. The browser can then compare departures without calling a routing, weather or map API.
+[AWS Amplify Hosting](https://aws.amazon.com/amplify/) in Mumbai runs the source ZIP through `npm ci` and `npm test && npm run build`. This generates walking graphs and sunlight tables, tests the algorithms, type-checks the app and verifies that all four lazy map modules load from the production bundle. Deployment starts with a manual upload. A separate [GitHub check](.github/workflows/checks.yml) validates release packages on code changes to main. Hourly station updates on the data branch trigger neither build. The browser can then compare departures without calling a routing, weather or map API.
 
 ```mermaid
 flowchart LR
-  subgraph AWS["Local release build"]
+  subgraph AWS["Amplify source build"]
     A[OpenStreetMap extract] --> B[Candidate walks]
     A --> C[Building footprints]
     D[SunCalc] --> E[Projected shadows]
@@ -109,7 +111,7 @@ Open the local URL printed by Vite. The first run generates the map and exposure
 | `npm run preview` | Serve the production build locally |
 | `npm run release` | Test, build and package separate source and static ZIPs for Amplify |
 
-For a source deployment, use `release/dhoop-source.zip` with build enabled, install with `npm ci`, run `npm test && npm run build`, and publish `dist`. See [amplify.yml](amplify.yml) and the [AWS upload guide](https://docs.aws.amazon.com/amplify/latest/userguide/manual-deploys.html). For the current production workflow, upload release/dhoop-static.zip as built assets.
+For a source deployment, use `release/dhoop-source.zip` with build enabled, install with `npm ci`, run `npm test && npm run build`, and publish `dist`. See [amplify.yml](amplify.yml) and the [AWS upload guide](https://docs.aws.amazon.com/amplify/latest/userguide/manual-deploys.html). The prebuilt static ZIP is available as a fallback.
 
 ## Credits
 

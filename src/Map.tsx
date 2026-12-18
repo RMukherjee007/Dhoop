@@ -11,7 +11,7 @@ import {
   CloudSun,
   X,
   Dumbbell,
-} from 'lucide-react'
+} from './icons'
 import { useAtlas } from './atlas'
 import { type Campus, type Point, type Ring } from './core/geo'
 import { type sunAt } from './core/sun'
@@ -40,7 +40,7 @@ const roadPaths = (campus: Campus) =>
 const axis = (p: Point) => p.map((v) => +v.toFixed(2)).join(',')
 const sweep = (ring: Ring) => 'M' + ring.map(axis).join('L') + 'Z'
 
-const Ground = memo(function Ground() {
+export const Ground = memo(function Ground() {
   const { landscape, campus } = useAtlas()
   const roads = roadPaths(campus)
   return (
@@ -90,7 +90,7 @@ const Ground = memo(function Ground() {
     </>
   )
 })
-const Buildings = memo(function Buildings() {
+export const Buildings = memo(function Buildings({ texture = true }: { texture?: boolean }) {
   const { campus } = useAtlas()
   const roofs = campus.buildings.map((b) => b.rings.map(polygon).join(''))
   return (
@@ -105,11 +105,13 @@ const Buildings = memo(function Buildings() {
           <path key={i} d={d} />
         ))}
       </g>
-      <g fill="url(#roof-lines)">
-        {roofs.map((d, i) => (
-          <path key={i} d={d} />
-        ))}
-      </g>
+      {texture && (
+        <g fill="url(#roof-lines)">
+          {roofs.map((d, i) => (
+            <path key={i} d={d} />
+          ))}
+        </g>
+      )}
     </g>
   )
 })

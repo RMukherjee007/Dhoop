@@ -1,7 +1,8 @@
+import { FieldMap } from './FieldMap'
 import { local } from './core/geo'
 import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Snowflake, Wind, X, Sun, ExternalLink } from 'lucide-react'
+import { Snowflake, Wind, X, Sun, ExternalLink } from './icons'
 import { useAtlas } from './atlas'
 import {
   compareReports,
@@ -16,7 +17,7 @@ import {
   type Report,
 } from './core/practice'
 import { loadStations, nearest, type Station } from './core/stations'
-import { confidence, practiceHour, caution, groundChoice } from './core/recommend'
+import { confidence, practiceHour, caution, groundChoice, outlook } from './core/recommend'
 import './practice.css'
 
 function label(time: string) {
@@ -98,7 +99,7 @@ function Practice({ close, from }: { close: () => void; from: number }) {
   const choice = top
     ? groundChoice(top, topSun, reports, comparable, now, { origin, distances })
     : null
-  const high = selected?.aqi != null && selected.aqi > 100
+  const conditions = selected ? outlook(selected) : null
   return (
     <>
       <div className="frost">
@@ -174,10 +175,9 @@ function Practice({ close, from }: { close: () => void; from: number }) {
                 <p>
                   {top.pm.toFixed(1)} µg/m³ ·{' '}
                   {slots.some((r) => r.pm < top.pm)
-                    ? 'Lower PM2.5 hours have AQI or visibility cautions.'
+                    ? 'Lower PM2.5 hours have warnings or incomplete forecasts.'
                     : 'Lowest forecast PM2.5 of the available hours.'}{' '}
-                  {(top.visibility == null || top.aqi == null) &&
-                    'Some forecast checks are unavailable.'}
+                  {outlook(top).missing && 'Some forecast checks are unavailable.'}
                 </p>
                 {selected !== top && (
                   <button onClick={() => choose('')}>View {label(top.time)} conditions</button>
@@ -190,6 +190,9 @@ function Practice({ close, from }: { close: () => void; from: number }) {
                 <button key={r.time} aria-pressed={selected === r} onClick={() => choose(r.time)}>
                   <span>{label(r.time)}</span>
                   <b>{r.pm.toFixed(1)}</b>
+                  <span className="hour-flag">
+                    {caution(r) ? 'Check' : outlook(r).missing ? 'Partial' : '—'}
+                  </span>
                 </button>
               ))}
             </div>
@@ -212,14 +215,24 @@ function Practice({ close, from }: { close: () => void; from: number }) {
                 </div>
               ))}
             </div>
-            {high && (
-              <p className="air-alert">
-                US AQI above 100. Even the lowest PM2.5 hour may have poor air. Check local
-                advisories before practice.
-              </p>
-            )}
-            {selected.visibility != null && selected.visibility < 1000 && (
-              <p className="air-alert">Low visibility forecast. Check the field for fog.</p>
+            {conditions && (
+              <div
+                className={'winter-status ' + (conditions.flags.length ? 'air-alert' : 'air-note')}
+                role="status"
+              >
+                <b>
+                  {conditions.status} ·{' '}
+                  {conditions.weather === 'Unknown' ? 'Weather unavailable' : conditions.weather}
+                </b>
+                <p>
+                  {conditions.flags.length
+                    ? conditions.flags.join(' · ') +
+                      '. Check local advisories and the pitch before play.'
+                    : conditions.missing
+                      ? 'Some checks are unavailable. Confirm local conditions.'
+                      : 'Check the pitch and local advisories before play.'}
+                </p>
+              </div>
             )}
             <p>
               Campus model shared by both grounds · Retrieved {ist(data!.fetched).slice(11)} IST.
@@ -227,6 +240,7 @@ function Practice({ close, from }: { close: () => void; from: number }) {
             </p>
           </>
         )}
+        <FieldMap stations={stations} now={now} sun={sun} />
         <h3>Compare grounds {selected && '· ' + label(selected.time)}</h3>
         <p>
           {!stations
@@ -369,10 +383,11 @@ function Practice({ close, from }: { close: () => void; from: number }) {
             estimates, not station observations or safety advice.
           </p>
           <p>
-            From 8 AM to 4 PM, we prefer hours without known US AQI above 100 or visibility below 1
-            km, then lower PM2.5 and less cloud. A station reading only influences the pick if it
-            will be at most an hour old when practice starts. Sun potential samples five points near
-            the ground centre at mid-session using mapped buildings, ignoring trees and clouds.
+            From 8 AM to 4 PM, we prefer hours without known US AQI above 100, visibility below 1
+            km, fog, precipitation or storms. We favour complete checks, then lower PM2.5 and less
+            cloud. A station reading only influences the pick if it will be at most an hour old when
+            practice starts. Sun potential samples five points near the ground centre at mid-session
+            using mapped buildings, ignoring trees and clouds.
           </p>
           <p>
             Confidence describes local coverage, not safety or sensor accuracy. Distance and
