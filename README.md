@@ -56,11 +56,11 @@ At [noon](https://dhoop.amplify.app/?from=1&to=5&budget=2&time=720), the fastest
 
 ## What runs on AWS
 
-[AWS Amplify Hosting](https://aws.amazon.com/amplify/) in Mumbai builds and serves Dhoop. The production source ZIP contains the raw campus extract and preprocessing code. During the build, Amplify generates the walking graph and sunlight tables, runs the tests, type-checks the app and publishes the Vite output. The browser can then compare departures without calling a routing, weather or map API.
+[AWS Amplify Hosting](https://aws.amazon.com/amplify/) in Mumbai serves the prebuilt static ZIP. The local release script generates walking graphs and sunlight tables, runs the tests, type-checks the app and packages the Vite output. The browser can then compare departures without calling a routing, weather or map API.
 
 ```mermaid
 flowchart LR
-  subgraph AWS["AWS Amplify build · Mumbai"]
+  subgraph AWS["Local release build"]
     A[OpenStreetMap extract] --> B[Candidate walks]
     A --> C[Building footprints]
     D[SunCalc] --> E[Projected shadows]
@@ -107,7 +107,7 @@ Open the local URL printed by Vite. The first run generates the map and exposure
 | `npm run preview` | Serve the production build locally |
 | `npm run release` | Test, build and package separate source and static ZIPs for Amplify |
 
-For a source deployment, use `release/dhoop-source.zip` with build enabled, install with `npm ci`, run `npm test && npm run build`, and publish `dist`. See [amplify.yml](amplify.yml) and the [AWS upload guide](https://docs.aws.amazon.com/amplify/latest/userguide/manual-deploys.html). The static ZIP is an alternative for prebuilt hosting.
+For a source deployment, use `release/dhoop-source.zip` with build enabled, install with `npm ci`, run `npm test && npm run build`, and publish `dist`. See [amplify.yml](amplify.yml) and the [AWS upload guide](https://docs.aws.amazon.com/amplify/latest/userguide/manual-deploys.html). For the current production workflow, upload release/dhoop-static.zip as built assets.
 
 ## Credits
 
