@@ -1,3 +1,4 @@
+import { AirButton } from './Practice'
 import { createRoot } from 'react-dom/client'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import {
@@ -180,6 +181,7 @@ function App({
             <Map size={17} />
             Explore map
           </button>
+          <AirButton pause={() => setPlaying(false)} />
         </nav>
         <div className="menu" ref={menu}>
           <button

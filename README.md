@@ -8,6 +8,16 @@ Dhoop helps students across four IIT campuses choose a sunnier winter walk betwe
 
 [![The Dhoop planner shows two routes from Central Library to Lecture Hall Complex. The recommended route spends 95% of the walk in sunlight.](docs/dhoop.png)](https://dhoop.amplify.app/)
 
+## Clear Air Window
+
+Open **Clear Air** on any campus to compare upcoming one-hour practice sessions today and tomorrow (IST). The planner highlights the lowest forecast PM2.5, breaking ties by cloud cover. Check US AQI, visibility, cloud cover and apparent temperature before choosing a time. The lowest value can still mean poor air.
+
+Each campus has two candidate grounds linked to OpenStreetMap. The ground comparison samples building shadows at five points at mid-session using the actual forecast date. Check pitch suitability and access locally. The walking demo continues to use its fixed winter date.
+
+Air forecasts are regional. To compare local observations, enter two station names, distances, report times and comparable PM2.5 readings. Only distinct stations within 5 km, at most an hour old and within 30 minutes of each other qualify. These are display heuristics, not safety thresholds. Reports stay in memory until the dialog closes and work even if forecasts fail.
+
+Opening the panel requests [Open-Meteo air quality](https://open-meteo.com/en/docs/air-quality-api) (CAMS Global / CAMS ENSEMBLE) and [weather](https://open-meteo.com/en/docs) using the public campus centre. The browser caches forecasts for an hour. No device location, API key or paid backend is used. The hosted APIs have [noncommercial usage limits](https://open-meteo.com/en/terms).
+
 ## Choose a campus
 
 Use the campus picker to switch maps. Each map has six connected landmarks and its own solar calculations. Only the selected campus loads. Shared links include the campus, with older links defaulting to IIT Delhi.

@@ -1,0 +1,205 @@
+@media (min-width: 971px) and (max-width: 1230px) {
+  header nav {
+    position: static;
+    transform: none;
+    margin-left: auto;
+  }
+  header nav button {
+    padding: 9px;
+    font-size: 13px;
+  }
+  header nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  header nav button {
+    font-size: 12px;
+    padding: 8px 6px;
+    gap: 4px;
+  }
+}
+@media (max-width: 740px) {
+  header nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  header nav button {
+    font-size: 11px;
+    padding: 8px 3px;
+  }
+}
+dialog.air {
+  width: min(620px, 96vw);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+  font-size: 14px;
+  text-align: left;
+  font-weight: 450;
+  white-space: normal;
+  color: #233938;
+}
+.air .frost {
+  padding: 22px 24px 18px;
+  background:
+    radial-gradient(circle at 77% 110%, #ffd988, transparent 30%),
+    linear-gradient(115deg, #eef8f7, #cee8ef);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.air .frost button {
+  float: right;
+  background: #ffffffac;
+  border-radius: 50%;
+  padding: 7px;
+}
+.air small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #28625f;
+  font-weight: 650;
+  font-size: 12px;
+}
+.air h2 {
+  font-size: clamp(23px, 5vw, 30px);
+  letter-spacing: -1px;
+  margin: 4px 0;
+}
+.air h3 {
+  font-size: 16px;
+  margin: 18px 0 10px;
+  letter-spacing: -0.3px;
+}
+.air p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #495b58;
+  margin: 8px 0;
+}
+.air .frost p {
+  margin: 0;
+}
+.air-body {
+  padding: 16px 24px 22px;
+}
+.air-line,
+.air-hours,
+.air-metrics,
+.air-fields {
+  display: flex;
+  gap: 6px;
+}
+.air button {
+  font-size: 13px;
+  font-weight: 650;
+  border-radius: 10px;
+  padding: 9px;
+  background: #f2f4f1;
+  box-shadow: none;
+  color: #284743;
+}
+.air button:hover {
+  background: #e1eeeb;
+}
+.air .air-hours button {
+  flex: 1;
+  flex-direction: column;
+  padding: 9px 0;
+  font-size: 11px;
+  gap: 4px;
+}
+.air-hours b {
+  font-size: 15px;
+}
+.air button[aria-pressed='true'],
+.air button.air-action {
+  color: white;
+  background: #205b54;
+}
+.air-metrics,
+.air-note {
+  background: #ecf5f4;
+  border-radius: 12px;
+  padding: 12px;
+}
+.air-metrics div {
+  flex: 1;
+  font-size: 12px;
+}
+.air-metrics strong {
+  display: block;
+  font-size: 16px;
+  margin-top: 4px;
+}
+.air .air-alert {
+  background: #fff1d2;
+  padding: 10px;
+  border-radius: 10px;
+  color: #804318;
+}
+.air-fields {
+  align-items: flex-start;
+}
+.air-fields > div {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #dfe5df;
+  border-radius: 13px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.air a,
+.air summary {
+  color: #1d6059;
+  font-weight: 650;
+  cursor: pointer;
+}
+.air-fields small {
+  margin: 8px 0;
+  color: #986409;
+}
+.air label {
+  display: block;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.air input {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  font: inherit;
+  border: 1px solid #bccdc9;
+  background: white;
+  color: #233938;
+  border-radius: 6px;
+  padding: 6px;
+}
+.air details {
+  font-size: 13px;
+  margin-top: 10px;
+}
+@media (max-width: 540px) {
+  .air-body,
+  .air .frost {
+    padding: 14px;
+  }
+  .air-hours {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .air-fields {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .air-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .air .air-line button {
+    font-size: 12px;
+    padding: 8px;
+  }
+}
