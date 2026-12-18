@@ -4,7 +4,13 @@ import { samples, slots, exposureTable } from '../src/core/exposure'
 import { choose, compare, score, speed, type Network } from '../src/core/routes'
 import { start, end, step } from '../src/core/sun'
 import type { Point } from '../src/core/geo'
-import data from '../src/generated/network.json'
+import { campuses, resolveCampus } from '../src/core/campuses'
+import { planUrl, readPlan } from '../src/core/link'
+const maps = import.meta.glob<{ network: Network }>('../src/generated/iit-*.json', {
+  eager: true,
+  import: 'default',
+})
+const data = maps['../src/generated/iit-delhi.json'].network
 
 const network = data as unknown as Network
 const tables = network.tables.map((value) => new Uint8Array(Buffer.from(value, 'base64')))
@@ -97,7 +103,17 @@ describe('Real campus routes', () => {
     expect(compare(network, tables, 1, 5, 900, 2)?.sensitive).toBe(true)
     expect(compare(network, tables, 1, 1, 720, 2)).toBeNull()
   })
-  it('validates connectivity and budgets across every landmark, departure, and direction', () => {
+  it.each(campuses)('validates every walk and departure at $name', (site) => {
+    const { network } = maps['../src/generated/' + site.id + '.json']
+    const tables = network.tables.map((t) => new Uint8Array(Buffer.from(t, 'base64')))
+    const [from, to, time] = site.example
+    const plan = { from, to, time, budget: 2 }
+    const search = new URL(planUrl('https://dhoop.amplify.app', plan, site.id)).search
+    expect(resolveCampus(search)).toBe(site)
+    expect(readPlan(search, 6)).toEqual(plan)
+    const demo = compare(network, tables, from, to, time, 2)!
+    expect(demo.sensitive).toBe(false)
+    expect(demo.fast.shade - demo.best.shade).toBeGreaterThan(15)
     let checked = 0
     for (const table of tables) expect(table.length).toBe(network.segments.length * slots)
     for (const [key, paths] of Object.entries(network.pairs)) {

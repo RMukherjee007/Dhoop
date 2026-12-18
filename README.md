@@ -2,11 +2,22 @@
 
 **Would you walk 22 seconds longer to spend 65 fewer seconds in the shade?**
 
-Dhoop helps students at IIT Delhi choose a sunnier winter walk between classes. Pick two landmarks, a departure time and up to two extra minutes. Dhoop compares nearby paths and shows whether the detour is worth taking.
+Dhoop helps students across four IIT campuses choose a sunnier winter walk between classes. Pick two landmarks, a departure time and up to two extra minutes. Dhoop compares nearby paths and shows whether the detour is worth taking.
 
 [**Open Dhoop**](https://dhoop.amplify.app/) · [Try the afternoon walk](https://dhoop.amplify.app/?from=1&to=5&budget=2&time=905) · [Compare at noon](https://dhoop.amplify.app/?from=1&to=5&budget=2&time=720) · [Winter Hacks 2026](https://www.wemakedevs.org/aws/winter)
 
 [![The Dhoop planner shows two routes from Central Library to Lecture Hall Complex. The recommended route spends 95% of the walk in sunlight.](docs/dhoop.png)](https://dhoop.amplify.app/)
+
+## Choose a campus
+
+Use the campus picker to switch maps. Each map has six connected landmarks and its own solar calculations. Only the selected campus loads. Shared links include the campus, with older links defaulting to IIT Delhi.
+
+| Campus | Try a winter walk |
+| --- | --- |
+| [IIT Delhi](https://dhoop.amplify.app/) | Central Library to Lecture Hall Complex |
+| [IIT Bombay](https://dhoop.amplify.app/?campus=iit-bombay) | Computer Science to Lecture Hall 3 |
+| [IIT Kanpur](https://dhoop.amplify.app/?campus=iit-kanpur) | Computer Centre to Western Labs |
+| [IIT Kharagpur](https://dhoop.amplify.app/?campus=iit-kharagpur) | Central Library to Mechanical Engineering |
 
 ## One walk, two very different afternoons
 
@@ -52,14 +63,14 @@ flowchart LR
 
 1. **Find viable walks.** The [graph builder](src/core/graph.ts) joins paths at shared OpenStreetMap node IDs. Dijkstra finds the shortest walk. Yen’s algorithm supplies up to 12 loop-free candidates per pair within the maximum detour.
 2. **Project each building.** [SunCalc](src/core/sun.ts) supplies the sun’s elevation and bearing. On flat ground a building of height `h` casts a shadow of length `h / tan(elevation)`. The [shadow engine](src/core/shadow.ts) sweeps each wall away from the sun, preserving concave footprints and courtyards.
-3. **Measure exposure.** The [preprocessor](scripts/prepare-map.ts) samples the 107 candidate segments at intervals of at most one metre. It stores a byte per segment for each of 85 five-minute samples and three height scenarios. The extra half-hour covers walks starting at 3:30 PM.
+3. **Measure exposure.** The [preprocessor](scripts/prepare-map.ts) samples the candidate segments on each campus at intervals of at most one metre. It stores a byte per segment for each of 85 five-minute samples and three height scenarios. The extra half-hour covers walks starting at 3:30 PM.
 4. **Follow the walker.** The [scorer](src/core/routes.ts) assumes 1.3 m/s and interpolates sunlight at the expected time the walker reaches each segment’s midpoint. It minimises shaded seconds within the time limit. A detour must add sunlight and save at least 15 seconds of shade. Ties favour the quicker route.
 
 ## What could change the result?
 
-Only 18 of 182 closed building outlines in the central study area include height or floor data. Dhoop uses mapped heights first, then three metres per floor. It tests ordinary buildings of unknown height at 6, 9 and 12 metres. For the featured walk, the same route wins in all three scenarios, while estimated sunlight ranges from **2m 16s to 3m 03s**. A warning appears when the route choice changes.
+Only 19 of 186 building footprints in the IIT Delhi study area include height or floor data. Dhoop uses mapped heights first, then three metres per floor. It tests ordinary buildings of unknown height at 6, 9 and 12 metres. For the featured walk, the same route wins in all three scenarios, while estimated sunlight ranges from **2m 16s to 3m 03s**. A warning appears when the route choice changes.
 
-This prototype covers **six landmarks** and departures from **9 AM to 3:30 PM IST** on one fixed day. It estimates building shade on flat ground. Clouds, fog, trees and temperature are outside the model. The search is limited to the candidates checked. Stops are nearby path nodes, and routes may include steps or service roads. Entrances and access have not been verified on site.
+This prototype covers **six landmarks per campus** and departures from **9 AM to 3:30 PM IST** on one fixed day. It estimates building shade on flat ground. Clouds, fog, trees and temperature are outside the model. The search is limited to the candidates checked. Stops are nearby path nodes, and routes may include steps or service roads. Entrances and access have not been verified on site.
 
 ## Run locally
 
@@ -76,7 +87,7 @@ Open the local URL printed by Vite. The first run generates the map and exposure
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Run 20 tests, including a sweep of 30 directed trips × 79 departures × 3 budgets |
+| `npm test` | Run the tests, including a sweep of 120 directed trips × 79 departures × 3 budgets |
 | `npm run check-routes` | Compare one- and three-metre sampling and find examples stable across height assumptions |
 | `npm run build` | Type-check the app and build `dist/` |
 | `npm run preview` | Serve the production build locally |

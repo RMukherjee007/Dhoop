@@ -1,20 +1,18 @@
 import { useMemo } from 'react'
 import { Sun } from 'lucide-react'
-import { compare, type Network } from './core/routes'
+import { compare } from './core/routes'
 import { clock, end, meridiem, start, step } from './core/sun'
 import type { Trip } from './Planner'
-import data from './generated/network.json'
-
-const net = data as unknown as Network
-const tables = net.tables.map((s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)))
+import { useAtlas } from './atlas'
 
 export function useDay(trip: Trip) {
+  const { network: net, tables } = useAtlas()
   return useMemo(
     () =>
       Array.from({ length: 1 + (end - start) / step }, (_, i) =>
         compare(net, tables, trip.from, trip.to, start + i * step, trip.budget),
       ),
-    [trip],
+    [trip, net, tables],
   )
 }
 

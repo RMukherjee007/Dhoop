@@ -26,11 +26,76 @@ import { start, end, step, sunAt, clock, meridiem } from './core/sun'
 import { Planner, type Trip } from './Planner'
 import { readPlan, planUrl } from './core/link'
 import { Timeline, useDay } from './Timeline'
-import network from './generated/network.json'
-const initial = readPlan(location.search, network.names.length)
+import { AtlasContext, loadCampus, useAtlas, type Atlas } from './atlas'
+import { campuses, resolveCampus } from './core/campuses'
 
-function App() {
+function Root() {
+  const [atlas, setAtlas] = useState<Atlas | null>(null)
   const [planning, setPlanning] = useState(true)
+  const [status, setStatus] = useState<'loading' | 'error' | 'ready'>('loading')
+  const [search, setSearch] = useState(location.search)
+  useEffect(() => {
+    const back = () => setSearch(location.search)
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [])
+  useEffect(() => {
+    let active = true
+    const site = resolveCampus(search)
+    setStatus('loading')
+    loadCampus(site)
+      .then((data) => {
+        if (!active) return
+        document.title = 'Dhoop · ' + site.name + ' sunlight map'
+        setAtlas(data)
+        setStatus('ready')
+      })
+      .catch(() => {
+        if (active) setStatus('error')
+      })
+    return () => {
+      active = false
+    }
+  }, [search])
+  function change(id: string) {
+    const url = new URL(location.href)
+    url.search = ''
+    if (id !== 'iit-delhi') url.searchParams.set('campus', id)
+    history.pushState(null, '', url)
+    setSearch(url.search)
+  }
+  if (status === 'error')
+    return (
+      <div className="map-status" role="alert">
+        Couldn’t load this map. <button onClick={() => location.reload()}>Retry</button>
+        <a href="/">Open IIT Delhi</a>
+      </div>
+    )
+  if (!atlas || status === 'loading')
+    return (
+      <div className="map-status" role="status">
+        Loading {resolveCampus(search).name}…
+      </div>
+    )
+  return (
+    <AtlasContext.Provider value={atlas}>
+      <App key={atlas.site.id} planning={planning} setPlanning={setPlanning} change={change} />
+    </AtlasContext.Provider>
+  )
+}
+
+function App({
+  planning,
+  setPlanning,
+  change,
+}: {
+  planning: boolean
+  setPlanning: (n: boolean) => void
+  change: (id: string) => void
+}) {
+  const { site, network, heights } = useAtlas()
+  const [from, to, at] = site.example
+  const initial = readPlan(location.search, network.names.length, { from, to, time: at, budget: 2 })
   const [trip, setTrip] = useState<Trip>({
     from: initial.from,
     to: initial.to,
@@ -42,7 +107,7 @@ function App() {
   const [collapsed, setCollapsed] = useState(false)
   const [copied, setCopied] = useState(false)
   const share = useRef<HTMLDialogElement>(null)
-  const link = planUrl(location.href, { ...trip, time })
+  const link = planUrl(location.href, { ...trip, time }, site.id)
   const copyLink = async () => {
     setPlaying(false)
     try {
@@ -63,7 +128,7 @@ function App() {
   const [layers, setLayers] = useState<Layers>({ shadows: true, buildings: true, labels: true })
   const help = useRef<HTMLDialogElement>(null)
   const menu = useRef<HTMLDivElement>(null)
-  const sun = useMemo(() => sunAt(time), [time])
+  const sun = useMemo(() => sunAt(time, site.center), [time, site])
   useEffect(() => {
     if (!playing) return
     if (time >= end) {
@@ -95,10 +160,17 @@ function App() {
           <img src="/sun.svg" alt="" />
           Dhoop
         </h1>
-        <div className="location">
-          <MapPin size={17} />
-          IIT Delhi<span>, New Delhi</span>
-        </div>
+        <label className="campus-picker">
+          <MapPin size={16} />
+          <select aria-label="Campus map" value={site.id} onChange={(e) => change(e.target.value)}>
+            {campuses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={15} />
+        </label>
         <nav aria-label="Map mode">
           <button aria-pressed={planning} onClick={() => setPlanning(true)}>
             <Route size={17} />
@@ -318,9 +390,9 @@ function App() {
           </button>
           <h2>How Dhoop works</h2>
           <p>
-            Drag the slider or press play to see winter shadows move across IIT Delhi. Tap a spot to
-            check its estimated direct sunlight. You can also focus the map, pan with the arrow keys
-            and press Enter to check the centre.
+            Drag the slider or press play to see winter shadows move across {site.name}. Tap a spot
+            to check its estimated direct sunlight. You can also focus the map, pan with the arrow
+            keys and press Enter to check the centre.
           </p>
           <h3>Choosing a walk</h3>
           <p>
@@ -342,14 +414,14 @@ function App() {
           <h3>Sun and shade</h3>
           <p>
             SunCalc gives the sun’s angle above the horizon and its compass bearing clockwise from
-            north. We project each building away from the sun using its height and the time in New
-            Delhi.
+            north. We project each building away from the sun using its height, the coordinates of{' '}
+            {site.name} and the selected time in IST.
           </p>
           <h3>What’s estimated</h3>
           <p>
-            This clear-sky model assumes flat ground. Only 18 of 182 closed building outlines in the
-            central study area have mapped heights or floor counts. We use 3 m per floor, otherwise
-            9 m for most buildings and 3 m for sheds.
+            This clear-sky model assumes flat ground. {heights.known} of {heights.total} building
+            footprints in the central study area have mapped heights or floor counts. We use 3 m per
+            floor, otherwise 9 m for most buildings and 3 m for sheds.
           </p>
           <p>
             Trees, clouds and fog can change actual sunlight. The model doesn’t predict temperature
@@ -363,4 +435,4 @@ function App() {
     </>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<Root />)

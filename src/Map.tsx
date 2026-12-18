@@ -12,36 +12,37 @@ import {
   X,
   Dumbbell,
 } from 'lucide-react'
-import campusData from './generated/campus.json'
-import landscape from '../data/landscape.json'
+import { useAtlas } from './atlas'
 import { type Campus, type Point, type Ring } from './core/geo'
 import { type sunAt } from './core/sun'
 import { WalkOverlay } from './Planner'
 import type { Comparison } from './core/routes'
 import { lightAt, project } from './core/shadow'
 
-const campus = campusData as Campus
 const path = (points: Ring) => 'M' + points.join('L')
 const polygon = (points: Ring) => path(points) + 'Z'
-const roofs = campus.buildings.map((b) => b.rings.map(polygon).join(''))
-const roads = [
-  {
-    width: 11,
-    types: ['primary', 'secondary', 'tertiary', 'trunk', 'trunk_link', 'tertiary_link'],
-  },
-  { width: 6, types: ['service', 'residential'] },
-  { width: 2.3, types: ['footway', 'pedestrian', 'path', 'steps'] },
-].map((r) => ({
-  ...r,
-  d: campus.roads
-    .filter((w) => r.types.includes(w.kind))
-    .map((w) => path(w.points))
-    .join(''),
-}))
+
+const roadPaths = (campus: Campus) =>
+  [
+    {
+      width: 11,
+      types: ['primary', 'secondary', 'tertiary', 'trunk', 'trunk_link', 'tertiary_link'],
+    },
+    { width: 6, types: ['service', 'residential'] },
+    { width: 2.3, types: ['footway', 'pedestrian', 'path', 'steps'] },
+  ].map((r) => ({
+    ...r,
+    d: campus.roads
+      .filter((w) => r.types.includes(w.kind))
+      .map((w) => path(w.points))
+      .join(''),
+  }))
 const axis = (p: Point) => p.map((v) => +v.toFixed(2)).join(',')
 const sweep = (ring: Ring) => 'M' + ring.map(axis).join('L') + 'Z'
 
 const Ground = memo(function Ground() {
+  const { landscape, campus } = useAtlas()
+  const roads = roadPaths(campus)
   return (
     <>
       {landscape.map(({ kind, points }, i) => {
@@ -65,7 +66,13 @@ const Ground = memo(function Ground() {
           <path
             key={i}
             d={path(points as Ring) + 'Z'}
-            fill={kind === 'swimming_pool' ? '#b4dede' : kind === 'pitch' ? '#c6dcb4' : '#d3e3bf'}
+            fill={
+              ['swimming_pool', 'water'].includes(kind)
+                ? '#b4dede'
+                : kind === 'pitch'
+                  ? '#c6dcb4'
+                  : '#d3e3bf'
+            }
             stroke={kind === 'pitch' ? '#f3f8e9' : '#c3d7b0'}
             strokeWidth={kind === 'pitch' ? 1.5 : 0.8}
           />
@@ -84,6 +91,8 @@ const Ground = memo(function Ground() {
   )
 })
 const Buildings = memo(function Buildings() {
+  const { campus } = useAtlas()
+  const roofs = campus.buildings.map((b) => b.rings.map(polygon).join(''))
   return (
     <g strokeLinejoin="round" fillRule="evenodd">
       <g fill="#c7bda7" stroke="#b7ad96" strokeWidth=".9" transform="translate(0 -1.8)">
@@ -105,7 +114,7 @@ const Buildings = memo(function Buildings() {
   )
 })
 
-const places = [
+const delhiPlaces = [
   ['Main Building', -65, 8, Landmark],
   ['Central Library', -162, -94, BookOpen],
   ['Block 5', -188, 130, GraduationCap],
@@ -120,7 +129,7 @@ const places = [
   ['Block 6', -236, 164, GraduationCap],
   ['SIT', -271, -9, Building2],
 ] as const
-const initial = { x: -78, y: -37, z: 1 }
+
 export type Layers = { shadows: boolean; labels: boolean; buildings: boolean }
 
 export function CampusMap({
@@ -136,6 +145,23 @@ export function CampusMap({
   layers: Layers
   result: Comparison | null
 }) {
+  const { campus, site, stops } = useAtlas()
+  const places =
+    site.id === 'iit-delhi'
+      ? delhiPlaces
+      : site.stops.map(
+          ([name], i) =>
+            [
+              name,
+              ...stops[i],
+              name.includes('Library')
+                ? BookOpen
+                : name.includes('Hall')
+                  ? GraduationCap
+                  : Building2,
+            ] as const,
+        )
+  const initial = { x: site.focus[0], y: site.focus[1], z: 1 }
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [customView, setView] = useState<typeof initial | null>(null)
@@ -183,7 +209,7 @@ export function CampusMap({
     left: cx + (x - view.x) * scale,
     top: cy - (y - view.y) * scale,
   })
-  const shadows = useMemo(() => campus.buildings.map((b) => project(b, sun)), [sun])
+  const shadows = useMemo(() => campus.buildings.map((b) => project(b, sun)), [campus, sun])
   const shadowPaths = useMemo(() => {
     // Combine walls into a single consistently wound path. Separate roof paths
     // preserve courtyards even when neighbouring buildings overlap.
@@ -222,7 +248,9 @@ export function CampusMap({
     <div className="map" ref={box}>
       <svg
         className="surface"
-        aria-label="Interactive IIT Delhi campus map. Select a point to estimate sunlight."
+        aria-label={
+          'Interactive ' + site.name + ' campus map. Select a point to estimate sunlight.'
+        }
         role="application"
         tabIndex={0}
         onKeyDown={(e) => {

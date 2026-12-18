@@ -14,9 +14,8 @@ import type { Shadow } from './core/shadow'
 import { covers } from './core/shadow'
 import { samples } from './core/exposure'
 import { Sky } from './Sky'
-import network from './generated/network.json'
+import { useAtlas } from './atlas'
 
-export const names = network.names
 export type Trip = { from: number; to: number; budget: number }
 export const duration = (seconds: number) => {
   const s = Math.round(seconds)
@@ -72,6 +71,9 @@ export function Planner({
   onChange: (s: Trip) => void
   result: Comparison | null
 }) {
+  const {
+    network: { names },
+  } = useAtlas()
   const swap = () => onChange({ ...trip, from: trip.to, to: trip.from })
   const different = result && result.best !== result.fast
   return (
@@ -190,6 +192,7 @@ export const WalkOverlay = memo(function WalkOverlay({
   result: Comparison
   shadows: (Shadow | null)[]
 }) {
+  const { network } = useAtlas()
   const { fast, best } = result
   const line = (pts: Point[]) => 'M' + pts.join('L')
   const shade: string[] = []

@@ -1,4 +1,4 @@
-import { type Building, type Point } from './geo.ts'
+import { center, type Building, type Point } from './geo.ts'
 import { type Edge } from './graph.ts'
 import { project, covers, type Shadow } from './shadow.ts'
 import { start, end, step, sunAt } from './sun.ts'
@@ -21,13 +21,14 @@ export function exposureTable(
   points: Map<number, Point>,
   buildings: Building[],
   spacing = 1,
+  origin = center,
 ) {
   const table = new Uint8Array(edges.length * slots)
   const segments = edges.map((e) =>
     e.covered ? [] : samples(points.get(e.a)!, points.get(e.b)!, spacing),
   )
   for (let slot = 0; slot < slots; slot++) {
-    const sun = sunAt(start + slot * step)
+    const sun = sunAt(start + slot * step, origin)
     if (sun.altitude <= 0) continue
     const grid = new Map<number, Shadow[]>()
     for (const b of buildings) {

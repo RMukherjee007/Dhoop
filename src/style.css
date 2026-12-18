@@ -1546,3 +1546,129 @@ header nav button[aria-pressed='true'] svg {
     display: none;
   }
 }
+.campus-picker {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  margin-left: 20px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: #faf9f3;
+}
+.campus-picker select {
+  height: 40px;
+  appearance: none;
+  font: inherit;
+  font-weight: 620;
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+  border: none;
+  border-radius: inherit;
+  padding: 0 29px 0 32px;
+  background: transparent;
+}
+.campus-picker svg {
+  position: absolute;
+  left: 10px;
+  pointer-events: none;
+}
+.campus-picker svg:last-child {
+  right: 9px;
+  left: auto;
+}
+.campus-picker:hover {
+  background: #fff4d2;
+  border-color: #f5ce71;
+}
+.map-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  height: 100dvh;
+  font-weight: 640;
+}
+@media (min-width: 721px) and (max-width: 970px) {
+  header {
+    padding: 0 12px;
+  }
+  header nav {
+    position: static;
+    transform: none;
+    margin-left: auto;
+  }
+  .campus-picker {
+    margin-left: 8px;
+  }
+  .campus-picker select {
+    font-size: 12px;
+    padding-left: 8px;
+  }
+  .campus-picker svg:first-child {
+    display: none;
+  }
+  header nav button {
+    padding: 9px;
+    font-size: 12px;
+  }
+  header nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  header {
+    height: 98px;
+    padding-bottom: 40px;
+  }
+  header nav {
+    position: absolute;
+    bottom: 5px;
+    left: 10px;
+    right: 10px;
+    transform: none;
+  }
+  header nav button {
+    flex: 1;
+  }
+  header nav button svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+  }
+  .campus-picker {
+    margin-left: auto;
+    border-radius: 9px;
+  }
+  .campus-picker select {
+    height: 34px;
+    font-size: 12px;
+    padding-left: 25px;
+    padding-right: 23px;
+  }
+  .campus-picker svg {
+    width: 13px;
+    left: 7px;
+  }
+  .campus-picker svg:last-child {
+    right: 6px;
+  }
+  .popover {
+    right: -58px;
+  }
+  .menu {
+    margin-left: auto;
+  }
+  .notice {
+    top: 105px;
+  }
+}
+@media (max-width: 382px) {
+  .campus-picker select {
+    padding-left: 7px;
+  }
+  .campus-picker svg:first-child {
+    display: none;
+  }
+}

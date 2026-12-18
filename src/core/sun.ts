@@ -11,9 +11,9 @@ export const meridiem = (t: number) => (t < 720 ? 'AM' : 'PM')
 export const instant = (minute: number) =>
   new Date(Date.parse(day + 'T00:00:00+05:30') + minute * 60_000)
 
-export function sunAt(minute: number) {
+export function sunAt(minute: number, origin = center) {
   // SunCalc 2 returns degrees, clockwise from north for azimuth.
-  return getPosition(instant(minute), center.lat, center.lon)
+  return getPosition(instant(minute), origin.lat, origin.lon)
 }
 
 export function shadowVector(

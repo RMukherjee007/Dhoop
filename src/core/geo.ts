@@ -12,13 +12,14 @@ export type Campus = {
   roads: { kind: string; points: Ring }[]
 }
 
-export const center = { lat: 28.5455, lon: 77.193 }
+import { campuses } from './campuses.ts'
+export const center = campuses[0].center
 export const rad = Math.PI / 180
 const m = 6371000 * rad
-export function local(lat: number, lon: number): Point {
+export function local(lat: number, lon: number, origin = center): Point {
   return [
-    +((lon - center.lon) * m * Math.cos(center.lat * rad)).toFixed(2),
-    +((lat - center.lat) * m).toFixed(2),
+    +((lon - origin.lon) * m * Math.cos(origin.lat * rad)).toFixed(2),
+    +((lat - origin.lat) * m).toFixed(2),
   ]
 }
 
