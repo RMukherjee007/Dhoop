@@ -12,9 +12,16 @@ type CampusData = {
 }
 export type Atlas = CampusData & { site: Site; tables: Uint8Array[] }
 
-const maps = import.meta.glob<CampusData>('./generated/iit-*.json', { import: 'default' })
+// Explicit imports keep each map lazy and make a missing file fail the build.
+const maps = {
+  'iit-delhi': () => import('./generated/iit-delhi.json'),
+  'iit-bombay': () => import('./generated/iit-bombay.json'),
+  'iit-kanpur': () => import('./generated/iit-kanpur.json'),
+  'iit-kharagpur': () => import('./generated/iit-kharagpur.json'),
+} satisfies Record<Site['id'], () => Promise<{ default: unknown }>>
+
 export async function loadCampus(site: Site): Promise<Atlas> {
-  const data = await maps['./generated/' + site.id + '.json']()
+  const data = (await maps[site.id]()).default as unknown as CampusData
   return {
     ...data,
     site,

@@ -1,6 +1,6 @@
 export type Location = { lat: number; lon: number }
 export type Site = {
-  id: string
+  id: 'iit-delhi' | 'iit-bombay' | 'iit-kanpur' | 'iit-kharagpur'
   name: string
   city: string
   center: Location
