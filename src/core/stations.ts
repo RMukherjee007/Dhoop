@@ -1,3 +1,4 @@
+import { confidence } from './recommend'
 import type { Ground, Report } from './practice'
 import { ist, quality, stamp } from './practice'
 export type Station = {
@@ -46,8 +47,13 @@ export function nearest(stations: Station[], [, lat, lon]: Ground, now: number):
   const rank = (r: Reading) =>
     quality(r, now) === 'Recent & nearby' ? 0 : now - stamp(r.time) <= 3600000 ? 1 : 2
   return (
-    nearby.sort((a, b) => rank(a) - rank(b) || a.km - b.km || stamp(b.time) - stamp(a.time))[0] ??
-    null
+    nearby.sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        (confidence(b, now)?.score ?? 0) - (confidence(a, now)?.score ?? 0) ||
+        a.km - b.km ||
+        stamp(b.time) - stamp(a.time),
+    )[0] ?? null
   )
 }
 let cached: Promise<Station[]> | undefined

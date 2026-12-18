@@ -10,9 +10,11 @@ Dhoop helps students across four IIT campuses choose a sunnier winter walk betwe
 
 ## Clear Air Window
 
-Open **Clear Air** on any campus to compare upcoming one-hour practice sessions today and tomorrow (IST). The planner highlights the lowest forecast PM2.5, breaking ties by cloud cover. Check US AQI, visibility, cloud cover and apparent temperature before choosing a time. The lowest value can still mean poor air.
+Open **Clear Air** on any campus to compare upcoming one-hour practice sessions today and tomorrow (IST). The planner first looks for hours without known US AQI above 100 or visibility below 1 km, then minimises forecast PM2.5, breaking ties by cloud cover. If every hour has a warning it suggests postponing. Missing readings are labelled. Check US AQI, visibility, cloud cover and apparent temperature before choosing a time. The lowest value can still mean poor air.
 
 Each campus has two candidate grounds linked to OpenStreetMap. The ground comparison samples building shadows at five points at mid-session using the actual forecast date. Check pitch suitability and access locally. The walking demo continues to use its fixed winter date.
+
+**Ground choice.** Comparable readings must still be recent at the proposed start. Otherwise the pick uses potential sunlight, local monitoring coverage, then straight-line distance from the walk start (at least 30 m difference). A convenience pick makes no claim about cleaner air. Observation confidence measures proximity and freshness. Each starts at 50 points and drops toward zero by 10 km or two hours respectively. Reports beyond 5 km or one hour are capped at 49. This score does not measure health risk.
 
 **Station observations.** A [scheduled workflow](.github/workflows/stations.yml) checks all four campuses hourly and publishes a small [JSON snapshot](https://raw.githubusercontent.com/RMukherjee007/Dhoop/station-data/stations.json) on a separate branch. The panel caches it for 15 minutes. It prioritises recent monitors near each ground. Distant or older observations are labelled and the campus forecast fills gaps. Observations expire after 24 hours. A shared sensor never breaks a tie.
 

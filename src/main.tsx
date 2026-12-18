@@ -181,7 +181,7 @@ function App({
             <Map size={17} />
             Explore map
           </button>
-          <AirButton pause={() => setPlaying(false)} />
+          <AirButton from={trip.from} pause={() => setPlaying(false)} />
         </nav>
         <div className="menu" ref={menu}>
           <button

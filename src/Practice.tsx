@@ -1,9 +1,9 @@
+import { local } from './core/geo'
 import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Snowflake, Wind, X, Sun, ExternalLink } from 'lucide-react'
 import { useAtlas } from './atlas'
 import {
-  best,
   compareReports,
   forecast,
   grounds,
@@ -16,6 +16,7 @@ import {
   type Report,
 } from './core/practice'
 import { loadStations, nearest, type Station } from './core/stations'
+import { confidence, practiceHour, caution, groundChoice } from './core/recommend'
 import './practice.css'
 
 function label(time: string) {
@@ -29,8 +30,8 @@ function date(day: string) {
     timeZone: 'Asia/Kolkata',
   })
 }
-function Practice({ close }: { close: () => void }) {
-  const { site, campus } = useAtlas()
+function Practice({ close, from }: { close: () => void; from: number }) {
+  const { site, campus, stops, network } = useAtlas()
   const [now, tick] = useState(Date.now)
   const [data, set] = useState<Forecast>()
   const [error, fail] = useState(false)
@@ -60,7 +61,7 @@ function Practice({ close }: { close: () => void }) {
   const days = [...new Set(rows.map((r) => r.time.slice(0, 10)))]
   const active = days.includes(day) ? day : days[0]
   const slots = rows.filter((r) => r.time.startsWith(active))
-  const top = best(slots)
+  const top = practiceHour(slots)
   const selected = slots.find((r) => r.time === chosen) ?? top
   const fields = grounds[site.id]
   const sun = useMemo(
@@ -85,6 +86,18 @@ function Practice({ close }: { close: () => void }) {
     manual.every(Boolean) ||
     (!manual.some(Boolean) && !shared && automatic[0]?.source === automatic[1]?.source)
   const lower = comparable ? compareReports(reports, now) : null
+  const topSun = useMemo(
+    () => (top ? fields.map((g) => sunlight(g, top.time, site, campus.buildings)) : []),
+    [top, fields, site, campus],
+  )
+  const origin = network.names[from]
+  const distances = fields.map(([, lat, lon]) => {
+    const [x, y] = local(lat, lon, site.center)
+    return Math.round(Math.hypot(x - stops[from][0], y - stops[from][1]) / 10) * 10
+  })
+  const choice = top
+    ? groundChoice(top, topSun, reports, comparable, now, { origin, distances })
+    : null
   const high = selected?.aqi != null && selected.aqi > 100
   return (
     <>
@@ -132,7 +145,46 @@ function Practice({ close }: { close: () => void }) {
                 </button>
               ))}
             </div>
-            <h3>Lowest forecast PM2.5 · {label(top.time)}</h3>
+            {choice && (
+              <section
+                className={'practice-pick' + (caution(top) ? ' guarded' : '')}
+                aria-live="polite"
+              >
+                <small>
+                  {caution(top)
+                    ? 'Every available hour has a caution'
+                    : 'Practice pick · ' + date(active)}
+                </small>
+                <h3>
+                  {caution(top)
+                    ? 'Consider postponing'
+                    : (choice.index === null ? 'Either ground' : fields[choice.index][0]) +
+                      ' · ' +
+                      label(top.time) +
+                      ' – ' +
+                      label(ist(stamp(top.time) + 3600000))}
+                </h3>
+                <p>
+                  {caution(top)
+                    ? 'Lowest PM2.5 at ' +
+                      label(top.time) +
+                      '. Check local conditions before choosing a ground.'
+                    : choice.reason}
+                </p>
+                <p>
+                  {top.pm.toFixed(1)} µg/m³ ·{' '}
+                  {slots.some((r) => r.pm < top.pm)
+                    ? 'Lower PM2.5 hours have AQI or visibility cautions.'
+                    : 'Lowest forecast PM2.5 of the available hours.'}{' '}
+                  {(top.visibility == null || top.aqi == null) &&
+                    'Some forecast checks are unavailable.'}
+                </p>
+                {selected !== top && (
+                  <button onClick={() => choose('')}>View {label(top.time)} conditions</button>
+                )}
+              </section>
+            )}
+            <h3>Compare starts · {label(selected.time)}</h3>
             <div className="air-hours">
               {slots.map((r) => (
                 <button key={r.time} aria-pressed={selected === r} onClick={() => choose(r.time)}>
@@ -187,6 +239,7 @@ function Practice({ close }: { close: () => void }) {
           {fields.map(([name, , , way], i) => {
             const r = reports[i]
             const auto = manual[i] ? null : automatic[i]
+            const evidence = confidence(r, now)
             const fallback = !r || quality(r, now) !== 'Recent & nearby'
             return (
               <div key={way}>
@@ -202,6 +255,22 @@ function Practice({ close }: { close: () => void }) {
                     <Sun size={15} />
                     {sun[i]}% sun potential
                   </small>
+                )}
+                <p>
+                  ~{distances[i]} m from {origin} in a straight line
+                </p>
+                {evidence && (
+                  <div className="air-score">
+                    <span>
+                      {evidence.label} confidence · {evidence.score}/100
+                    </span>
+                    <meter
+                      aria-label={name + ' observation confidence'}
+                      min="0"
+                      max="100"
+                      value={evidence.score}
+                    />
+                  </div>
                 )}
                 {r ? (
                   <p>
@@ -300,9 +369,16 @@ function Practice({ close }: { close: () => void }) {
             estimates, not station observations or safety advice.
           </p>
           <p>
-            We compare available starts from 8 AM through 4 PM by PM2.5, then cloud cover. Sun
-            potential samples five points near the ground centre at mid-session using mapped
-            buildings, ignoring trees and clouds.
+            From 8 AM to 4 PM, we prefer hours without known US AQI above 100 or visibility below 1
+            km, then lower PM2.5 and less cloud. A station reading only influences the pick if it
+            will be at most an hour old when practice starts. Sun potential samples five points near
+            the ground centre at mid-session using mapped buildings, ignoring trees and clouds.
+          </p>
+          <p>
+            Confidence describes local coverage, not safety or sensor accuracy. Distance and
+            freshness each start at 50 points. Distance loses five points per km and freshness loses
+            25 per hour, each down to zero. Beyond 5 km or one hour we cap the total at 49. High
+            starts at 80, moderate at 50.
           </p>
           <p>
             Automatic readings via{' '}
@@ -313,18 +389,19 @@ function Practice({ close }: { close: () => void }) {
             <a href="https://sensor.community/" target="_blank" rel="noreferrer">
               Sensor.Community
             </a>{' '}
-            (ODbL). Availability varies. A shared station cannot rank two grounds. Forecasts cover
-            the whole campus. We compare two distinct reports from the same feed or two manual
-            entries within 5 km and one hour, at most 30 minutes apart. These are comparison
-            heuristics. Manual reports stay in this panel until closed. Grounds © OpenStreetMap
-            contributors.
+            (ODbL). Availability varies. A shared reading cannot establish a cleaner ground. With no
+            clear difference in air, sun or coverage, we favour the ground closer to your walk
+            start. Confirm pitch access. Forecasts cover the whole campus. We compare two distinct
+            reports from the same feed or two manual entries within 5 km and one hour, at most 30
+            minutes apart. These are comparison heuristics. Manual reports stay in this panel until
+            closed. Grounds © OpenStreetMap contributors.
           </p>
         </details>
       </div>
     </>
   )
 }
-export function AirButton({ pause }: { pause: () => void }) {
+export function AirButton({ pause, from }: { pause: () => void; from: number }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [open, set] = useState(false)
   return (
@@ -344,7 +421,7 @@ export function AirButton({ pause }: { pause: () => void }) {
       </button>
       {createPortal(
         <dialog ref={ref} aria-labelledby="air-title" className="air" onClose={() => set(false)}>
-          {open && <Practice close={() => ref.current?.close()} />}
+          {open && <Practice from={from} close={() => ref.current?.close()} />}
         </dialog>,
         document.body,
       )}
