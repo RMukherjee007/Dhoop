@@ -4,20 +4,20 @@ The optional SAM stack collects observations with Lambda and EventBridge Schedul
 
 ## Local configuration
 
-The schedule defaults to disabled. Set `ScheduleEndUtc` to the end of the demo. Lambda allows one concurrent execution, logs are retained for three days, and the table provisions 1 RCU and 1 WCU with no autoscaling. Provisioned capacity remains billable when the schedule stops if free allowances do not cover it. The compressed snapshot is limited to 64 KB and written in paced chunks. Review Lambda logs and DynamoDB throttling after deployment.
+The schedule defaults to disabled. Set `ScheduleEndUtc` to the end of the demo. The 30-minute schedule, eight-minute Lambda timeout and disabled retries limit normal execution. The function uses account concurrency because small accounts may not be able to reserve concurrency. Logs are retained for three days, and the table provisions 1 RCU and 1 WCU with no autoscaling. Provisioned capacity remains billable when the schedule stops if free allowances do not cover it. The compressed snapshot is limited to 64 KB and written in paced chunks. Review Lambda logs and DynamoDB throttling after deployment.
 
-The GitHub reader role can only get the `__snapshot__` partition. Its trust policy requires the exact repository and main branch OIDC subject. The default subject uses the repository name. If your repository uses an immutable or customized subject, set `GitHubOidcSubject` to the exact value GitHub issues. Do not use a wildcard. Supply the ARN of the account's GitHub Actions OIDC provider through `GitHubOidcProviderArn`. Reuse the existing provider if one exists.
+The GitHub reader role can only get the `__snapshot__` partition. Its trust policy requires the exact repository and main branch OIDC subject. Dhoop currently uses GitHub's immutable subject format. If the repository or owner changes, verify the subject before updating `GitHubOidcSubject`. Do not use a wildcard. Supply the ARN of the account's GitHub Actions OIDC provider through `GitHubOidcProviderArn`. Reuse the existing provider if one exists.
 
 ## Deployment and cutover
 
 1. Protect `main` using the ruleset in `infra/github/main-ruleset.json`. Apply it in GitHub Settings → Rules → Rulesets or use `gh api --method POST repos/RMukherjee007/Dhoop/rulesets --input infra/github/main-ruleset.json` with an authorized administrator. The ruleset requires pull requests and has no bypass actors. It allows solo merges without an approving reviewer.
 2. Keep `DHOOP_AWS_COLLECTOR` unset or false while preparing the new stack. If an older AWS collector is running, disable its schedule before starting the new one.
-3. Build with `npm run aws:build`, then deploy the SAM template with `sam deploy --guided --template-file infra/aws/template.yaml`. Supply the OpenAQ key, OIDC provider ARN and schedule end time. Keep the schedule disabled initially. Decline saving parameter values to configuration files.
+3. Build with `npm run aws:template` and upload `infra/aws/build/deploy-inline.json` in CloudFormation. Supply the OpenAQ key privately and reuse the existing OIDC provider ARN if one exists. Keep the schedule disabled initially. The generated end time is 24 hours after generation. The template embeds the Lambda code and needs no deployment bucket.
 4. Publish the updated code and workflow through a pull request. Invoke the collector once and confirm the `__snapshot__` item exists and is fresh. The stack outputs the reader role ARN and table name.
 5. Set GitHub repository variables `DHOOP_AWS_READ_ROLE_ARN`, `DHOOP_AWS_TABLE` and `DHOOP_AWS_REGION` from the stack and deployment region. Set `DHOOP_AWS_COLLECTOR=true` only after the snapshot exists. Run the workflow and confirm the data branch updates. Enable the schedule for the intended period.
 6. Revoke the old GitHub publisher token after confirming the new path works. Remove its old Lambda configuration and any unused GitHub secrets. Keep `OPENAQ_API_KEY` for the GitHub fallback.
 
-To roll back, disable the AWS schedule and unset `DHOOP_AWS_COLLECTOR` to resume GitHub collection. The public snapshot stays available during a failed refresh. Remove unused stack resources and artifacts after reviewing their contents and billing.
+If AWS authentication or the snapshot read fails, the workflow falls back to GitHub collection. To roll back explicitly, disable the AWS schedule and unset `DHOOP_AWS_COLLECTOR`. The public snapshot stays available during a failed refresh. Remove unused stack resources and artifacts after reviewing their contents and billing.
 
 ## Spending alerts
 
