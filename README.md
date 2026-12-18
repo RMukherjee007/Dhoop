@@ -30,6 +30,14 @@ Each campus has two candidate grounds linked to OpenStreetMap. The ground compar
 
 The collector uses outdoor SDS011 sensors from [Sensor.Community](https://sensor.community/) (ODbL) and, when the repository secret `OPENAQ_API_KEY` is configured, up to four fixed monitors per campus from [OpenAQ](https://docs.openaq.org/) and the named providers. Sensor coverage varies. The workflow uses standard public GitHub Actions runners and skips private repositories. After adding a key, run **Refresh station observations** or wait for the next scheduled run.
 
+The default build uses the public snapshot and makes no Amplify Data API calls. Rolling station history is retained in that snapshot. Optional database reads require `DHOOP_ENABLE_DATA_API=true`, `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` at build time. The legacy public writer is disabled; use the private DynamoDB collector for new history. The migration in `migrations/20261218103001_restrict_air_writer.sql` also revokes access on databases where the earlier migration was applied. Review backend pricing before provisioning. AWS hosting and database usage can incur charges, and free allowances do not guarantee a zero bill.
+
+**Decision evidence.** Open the Clear Air panel to inspect the decision reason and data health. Its sample evidence scenarios use fictional, fixed-time readings and never replace live observations. Stations can distinguish grounds only when they are at least twice as close to one ground and the difference in distance is at least 60% of the ground separation, capped at 500 m. This conservative heuristic does not establish actual air quality at a pitch. Shared or conflicting observations fall back to other evidence.
+
+**Verify locally.** Run `npm test` and `npm run build` to check the decision scenarios, routing, types and all four production map bundles. The default build has no cloud database dependency. The [Amplify build configuration](amplify.yml) runs tests and builds the static app. Confirm the current deployed revision and account costs in the AWS console before submission.
+
+**Optional AWS collector.** The [SAM stack](infra/aws/README.md) uses EventBridge Scheduler and Lambda to collect observations into private DynamoDB. GitHub Actions reads the snapshot through a restricted OIDC role and publishes it with a short-lived workflow token. A failed refresh preserves the previous public snapshot. The schedule defaults to disabled. Build it locally with `npm run aws:build`. Deployment requires an OIDC provider and a billing review.
+
 To override the automatic readings, enter comparable reports manually for both grounds. Only distinct stations within 5 km, at most an hour old and within 30 minutes of each other qualify. These are display heuristics, not safety thresholds. Manual reports stay in memory until the dialog closes and work even if forecasts fail.
 
 Opening the panel requests [Open-Meteo air quality](https://open-meteo.com/en/docs/air-quality-api) (CAMS Global / CAMS ENSEMBLE) and [weather](https://open-meteo.com/en/docs) using the public campus centre. The browser caches forecasts for an hour. No device location, browser API key or paid backend is used. The hosted APIs have [noncommercial usage limits](https://open-meteo.com/en/terms).
@@ -67,6 +75,8 @@ At [noon](https://dhoop.amplify.app/?from=1&to=5&budget=2&time=720), the fastest
 - **Share a walk.** The link preserves the stops, departure time and detour budget. Try [Mittal Sports Complex to Lecture Hall Complex at 2:35 PM](https://dhoop.amplify.app/?from=0&to=5&budget=2&time=875).
 
 ## What runs on AWS
+
+The [Amplify response headers](customHttp.yml) restrict scripts, framing and network connections. If you enable the optional database, add its reviewed HTTPS origin to `connect-src` before deployment. Amplify manual deployments must include `customHttp.yml` in the uploaded artifacts for these headers to apply.
 
 [AWS Amplify Hosting](https://aws.amazon.com/amplify/) in Mumbai runs the source ZIP through `npm ci` and `npm test && npm run build`. This generates walking graphs and sunlight tables, tests the algorithms, type-checks the app and verifies that all four lazy map modules load from the production bundle. Deployment starts with a manual upload. A separate [GitHub check](.github/workflows/checks.yml) validates release packages on code changes to main. Hourly station updates on the data branch trigger neither build. The browser can then compare departures without calling a routing, weather or map API.
 

@@ -5,6 +5,10 @@ src/generated/
 .env*
 *.log
 release/
+/.dhoop-private/
+infra/aws/build/
+.aws-sam/
+samconfig.toml
 
 # Local hackathon planning and recording materials
 /DHOOP_PLAN.md

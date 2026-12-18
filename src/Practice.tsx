@@ -1,3 +1,7 @@
+import { AirHistory } from './AirHistory'
+import { monitors } from './core/fieldMap'
+import { pairedEvidence, distinctEvidence } from './core/airEvidence'
+import { EvidenceLab } from './EvidenceLab'
 import { Captain } from './Captain'
 import { readSession, sessionLabel } from './core/team'
 import { FieldMap } from './FieldMap'
@@ -86,11 +90,15 @@ function Practice({ close, from }: { close: () => void; from: number }) {
   }, [interval, retry])
   const automatic = fields.map((g) => nearest(stations ?? [], g, now))
   const reports = manual.map((r, i) => r ?? automatic[i])
-  const shared = !manual.some(Boolean) && automatic[0] && automatic[0].id === automatic[1]?.id
+  const blends = pairedEvidence(stations ?? [], fields, now)
+  const shared = !manual.some(Boolean) && !!automatic[0] && automatic[0].id === automatic[1]?.id
   const comparable =
-    manual.every(Boolean) ||
-    (!manual.some(Boolean) && !shared && automatic[0]?.source === automatic[1]?.source)
-  const lower = comparable ? compareReports(reports, now) : null
+    manual.every(Boolean) || (!manual.some(Boolean) && distinctEvidence(blends[0], blends[1]))
+  const comparison = manual.some(Boolean)
+    ? reports
+    : blends.map((g) => (g.conflict ? null : g.estimate))
+  const lower = comparable ? compareReports(comparison, now) : null
+  const nearby = monitors(site, stations ?? [], now).map((m) => m.station)
   const topSun = useMemo(
     () => (top ? fields.map((g) => sunlight(g, top.time, site, campus.buildings)) : []),
     [top, fields, site, campus],
@@ -101,9 +109,12 @@ function Practice({ close, from }: { close: () => void; from: number }) {
     return Math.round(Math.hypot(x - stops[from][0], y - stops[from][1]) / 10) * 10
   })
   const choice = top
-    ? groundChoice(top, topSun, reports, comparable, now, { origin, distances })
+    ? groundChoice(top, topSun, comparison, comparable, now, { origin, distances })
     : null
-  const field = fieldOverride ?? choice?.index ?? 0
+  const selectedChoice = selected
+    ? groundChoice(selected, sun, comparison, comparable, now, { origin, distances })
+    : null
+  const field = fieldOverride ?? selectedChoice?.index ?? 0
   const unavailable = invite && chosen === invite.time && selected?.time !== invite.time
   const conditions = selected ? outlook(selected) : null
   return (
@@ -287,7 +298,9 @@ function Practice({ close, from }: { close: () => void; from: number }) {
             const r = reports[i]
             const auto = manual[i] ? null : automatic[i]
             const evidence = confidence(r, now)
-            const fallback = !r || quality(r, now) !== 'Recent & nearby'
+            const blend = blends[i]
+            const fallback =
+              (!manual[i] && blend.conflict) || !r || quality(r, now) !== 'Recent & nearby'
             return (
               <div key={way}>
                 <a
@@ -306,6 +319,21 @@ function Practice({ close, from }: { close: () => void; from: number }) {
                 <p>
                   ~{distances[i]} m from {origin} in a straight line
                 </p>
+                {!manual[i] && blend.used.length > 1 && (
+                  <details>
+                    <summary>
+                      {blend.used.length} nearby stations ·{' '}
+                      {blend.conflict
+                        ? 'Readings disagree'
+                        : blend.estimate?.pm + ' µg/m³ weighted'}
+                    </summary>
+                    {blend.used.map((r) => (
+                      <p key={r.id}>
+                        {r.name} · {r.pm} µg/m³ · {r.km.toFixed(1)} km · {r.time.slice(11)} IST
+                      </p>
+                    ))}
+                  </details>
+                )}
                 {evidence && (
                   <div className="air-score">
                     <span>
@@ -396,17 +424,37 @@ function Practice({ close, from }: { close: () => void; from: number }) {
             )
           })}
         </div>
-        <p className="air-note" aria-live="polite">
-          {lower !== null
-            ? fields[lower][0] +
-              ' has the lower reported PM2.5 now. Reports do not predict future conditions.'
-            : selected && sun[0] !== sun[1]
-              ? fields[sun[0] > sun[1] ? 0 : 1][0] +
-                ' has more potential sunlight. Air comparison inconclusive.'
-              : 'No clear ground preference. Confirm access and pitch availability.'}
-        </p>
+        <section className="air-note" aria-live="polite">
+          <h3>Decision evidence</h3>
+          {selectedChoice && <p><b>{selectedChoice.index === null ? 'Either ground' : fields[selectedChoice.index][0]}</b> · {selectedChoice.reason}</p>}
+          <p>
+            {lower !== null
+              ? 'Comparable observations differ now. They do not predict conditions at practice time.'
+              : blends.some((b) => b.conflict)
+                ? 'Nearby stations disagree. Air evidence is excluded from the ground choice.'
+                : 'Available reports cannot establish a reliable air difference between grounds.'}
+          </p>
+        </section>
+        <AirHistory nearby={nearby} rows={data?.rows ?? []} now={now} />
+        <details>
+          <summary>Data health</summary>
+          <p>Forecast · {error ? 'Unavailable' : data && now - data.fetched < 3600000 ? 'Available · retrieved ' + ist(data.fetched).slice(11) + ' IST' : 'Unavailable or expired'}</p>
+          <p>Station snapshot · {!stations ? 'Loading' : stations.length ? stations.length + ' reports loaded' : 'No reports available'}</p>
+          <p>Each report is checked for age and distance. When local evidence is insufficient, the planner uses the campus forecast if available.</p>
+        </details>
+        <EvidenceLab />
         <details>
           <summary>Sources & comparison rules</summary>
+          <p>
+            Up to four fresh stations from one feed contribute per ground. A station must be at least
+            twice as close to one ground and separated in distance by at least 60% of the distance
+            between grounds, capped at 500 m. More recent, closer
+            readings near the median weigh more. A spread above 10 µg/m³ or 30% of the median,
+            whichever is larger, triggers a disagreement flag. Shared stations cannot establish a
+            cleaner pitch. History uses the last observation in each hour. Change compares the
+            oldest and newest displayed values when at least three hours have samples spanning two
+            hours and the latest is within two hours.
+          </p>
           <p>
             Hourly forecasts from{' '}
             <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">

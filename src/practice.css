@@ -408,3 +408,33 @@ dialog.air {
     font-size: 12px;
   }
 }
+.air-history {
+  padding: 14px;
+  border-radius: 14px;
+  background: #f5f7f4;
+  margin: 14px 0;
+}
+.air .air-history h3 {
+  margin-top: 0;
+}
+.air-history select {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  background: white;
+  padding: 8px;
+  border: 1px solid #dce5de;
+  border-radius: 9px;
+}
+.air-bars {
+  height: 74px;
+  display: flex;
+  align-items: end;
+  gap: 3px;
+  margin-top: 9px;
+}
+.air-bars span {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+}
