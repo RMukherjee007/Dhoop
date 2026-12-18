@@ -10,6 +10,7 @@
     "test": "npm run prepare-map && vitest run",
     "preview": "vite preview",
     "check-routes": "node scripts/prepare-map.ts --check",
+    "aws:build": "node infra/aws/build.mjs",
     "release": "sh scripts/package-release.sh"
   },
   "engines": {
@@ -23,11 +24,13 @@
     "suncalc": "2.1.4"
   },
   "devDependencies": {
+    "@aws-sdk/client-dynamodb": "3.1193.0",
     "@types/node": "25.9.3",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.3",
+    "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "vite": "7.3.8",
-    "vitest": "4.1.8"
+    "vitest": "4.1.12"
   }
 }

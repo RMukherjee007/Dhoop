@@ -2,6 +2,7 @@ import { getPosition } from 'suncalc'
 import type { Site } from './campuses'
 import { local, type Building, type Point } from './geo'
 import { covers, project } from './shadow'
+import { boundedJson } from './boundedJson'
 
 // Approximate centres from OSM ways. Confirm access and pitch availability locally.
 export type Ground = [name: string, lat: number, lon: number, way: number]
@@ -46,15 +47,17 @@ const num = (n: number | undefined, min = 0) =>
 export function merge(air: Feed, weather?: Feed) {
   const rows: Hour[] = []
   air.time.forEach((time, i) => {
+    if (typeof time !== 'string' || !/^20\d\d-\d\d-\d\dT\d\d:\d\d$/.test(time) ||
+        !Number.isFinite(stamp(time))) return
     const pm = num(air.pm2_5?.[i])
-    if (pm === null) return
+    if (pm === null || pm > 5000) return
     const j = weather?.time.indexOf(time) ?? -1
     rows.push({
       time,
       pm,
       aqi: num(air.us_aqi?.[i]),
       temp: num(weather?.apparent_temperature?.[j], -100),
-      cloud: num(weather?.cloud_cover?.[j]),
+      cloud: (num(weather?.cloud_cover?.[j]) ?? 101) <= 100 ? num(weather?.cloud_cover?.[j]) : null,
       code: num(weather?.weather_code?.[j]),
       visibility: num(weather?.visibility?.[j]),
     })
@@ -121,13 +124,19 @@ export function sunlight(g: Ground, time: string, site: Site, buildings: Buildin
 
 export type Forecast = { rows: Hour[]; fetched: number }
 const pending = new Map<string, Promise<Forecast>>()
+function validCachedHour(row: Hour) {
+  return row && typeof row.time === 'string' && /^20\d\d-\d\d-\d\dT\d\d:\d\d$/.test(row.time) &&
+    Number.isFinite(stamp(row.time)) && Number.isFinite(row.pm) && row.pm >= 0 && row.pm <= 5000 &&
+    [row.aqi, row.temp, row.cloud, row.code, row.visibility].every((v) =>
+      v == null || (typeof v === 'number' && Number.isFinite(v)))
+}
 export function forecast(site: Site) {
-  const key = 'dhoop-air-v2-' + site.id
+  const key = 'dhoop-air-v3-' + site.id
   try {
     const cache = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (
       cache &&
-      Array.isArray(cache.rows) &&
+      Array.isArray(cache.rows) && cache.rows.length <= 200 && cache.rows.every(validCachedHour) &&
       Date.now() >= cache.fetched &&
       Date.now() - cache.fetched < 3600000
     )
@@ -149,10 +158,13 @@ export function forecast(site: Site) {
       referrerPolicy: 'no-referrer',
     })
     if (!response.ok) throw Error('Forecast unavailable')
-    return (await response.json()).hourly
+    const data = await boundedJson(response, 1000000) as { hourly?: Feed }
+    if (!data?.hourly || !Array.isArray(data.hourly.time) || data.hourly.time.length > 200)
+      throw Error('Invalid forecast')
+    return data.hourly
   }
   const request = Promise.all([
-    feed('air-quality-api.open-meteo.com/v1/air-quality', 'pm2_5,us_aqi'),
+    feed('air-quality-api.open-meteo.com/v1/air-quality', 'pm2_5,us_aqi&past_days=1'),
     feed(
       'api.open-meteo.com/v1/forecast',
       'apparent_temperature,cloud_cover,visibility,weather_code',

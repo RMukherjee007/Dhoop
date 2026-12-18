@@ -1,0 +1,140 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Dhoop scheduled station collector
+Parameters:
+  OpenAqKey:
+    Type: String
+    NoEcho: true
+    MinLength: 1
+  GitHubOidcProviderArn:
+    Type: String
+    Description: ARN of the account's GitHub Actions OIDC provider
+    AllowedPattern: '^arn:[^:]+:iam::[0-9]{12}:oidc-provider/token.actions.githubusercontent.com$'
+  GitHubOidcSubject:
+    Type: String
+    Default: 'repo:RMukherjee007/Dhoop:ref:refs/heads/main'
+    Description: Exact GitHub Actions OIDC subject for the main branch
+  ScheduleState:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [DISABLED, ENABLED]
+  ScheduleEndUtc:
+    Type: String
+    Description: UTC end of scheduled collection, for example 2027-01-01T00:00:00Z
+    AllowedPattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
+Resources:
+  HistoryTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PROVISIONED
+      TableClass: STANDARD
+      AttributeDefinitions:
+        - AttributeName: stationId
+          AttributeType: S
+        - AttributeName: observedAt
+          AttributeType: N
+      KeySchema:
+        - AttributeName: stationId
+          KeyType: HASH
+        - AttributeName: observedAt
+          KeyType: RANGE
+      ProvisionedThroughput:
+        ReadCapacityUnits: 1
+        WriteCapacityUnits: 1
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+  CollectorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-collector
+      RetentionInDays: 3
+  CollectorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: WriteCollectorLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ['logs:CreateLogStream', 'logs:PutLogEvents']
+                Resource: !GetAtt CollectorLogGroup.Arn
+              - Effect: Allow
+                Action: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query']
+                Resource: !GetAtt HistoryTable.Arn
+  SnapshotReaderRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubOidcProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref GitHubOidcSubject
+      Policies:
+        - PolicyName: ReadPublishedSnapshot
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ['dynamodb:GetItem', 'dynamodb:Query']
+                Resource: !GetAtt HistoryTable.Arn
+                Condition:
+                  ForAllValues:StringEquals:
+                    dynamodb:LeadingKeys: ['__snapshot__']
+  Collector:
+    Type: AWS::Serverless::Function
+    DependsOn: CollectorLogGroup
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-collector
+      CodeUri: build/
+      Handler: collector.handler
+      Role: !GetAtt CollectorRole.Arn
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 480
+      ReservedConcurrentExecutions: 1
+      Environment:
+        Variables:
+          OPENAQ_API_KEY: !Ref OpenAqKey
+          DHOOP_HISTORY_TABLE: !Ref HistoryTable
+      LoggingConfig:
+        LogGroup: !Ref CollectorLogGroup
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+        MaximumEventAgeInSeconds: 300
+      Events:
+        EveryHalfHour:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(30 minutes)
+            State: !Ref ScheduleState
+            EndDate: !Ref ScheduleEndUtc
+            FlexibleTimeWindow:
+              Mode: 'OFF'
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+              MaximumEventAgeInSeconds: 60
+Outputs:
+  CollectorName:
+    Value: !Ref Collector
+  HistoryTableName:
+    Value: !Ref HistoryTable
+  SnapshotReaderRoleArn:
+    Value: !GetAtt SnapshotReaderRole.Arn
