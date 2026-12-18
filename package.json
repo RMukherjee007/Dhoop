@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "check-routes": "node scripts/prepare-map.ts --check",
     "aws:build": "node infra/aws/build.mjs",
+    "aws:template": "node infra/aws/build-inline.mjs && node infra/aws/check-inline.mjs",
     "release": "sh scripts/package-release.sh"
   },
   "engines": {

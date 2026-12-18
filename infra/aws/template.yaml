@@ -12,7 +12,7 @@ Parameters:
     AllowedPattern: '^arn:[^:]+:iam::[0-9]{12}:oidc-provider/token.actions.githubusercontent.com$'
   GitHubOidcSubject:
     Type: String
-    Default: 'repo:RMukherjee007/Dhoop:ref:refs/heads/main'
+    Default: 'repo:RMukherjee007@196944868/Dhoop@1501237319:ref:refs/heads/main'
     Description: Exact GitHub Actions OIDC subject for the main branch
   ScheduleState:
     Type: String
@@ -20,8 +20,8 @@ Parameters:
     AllowedValues: [DISABLED, ENABLED]
   ScheduleEndUtc:
     Type: String
-    Description: UTC end of scheduled collection, for example 2027-01-01T00:00:00Z
-    AllowedPattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
+    Description: UTC end of scheduled collection, for example 2027-01-01T00:00:00.000Z
+    AllowedPattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$'
 Resources:
   HistoryTable:
     Type: AWS::DynamoDB::Table
@@ -109,7 +109,6 @@ Resources:
       Architectures: [arm64]
       MemorySize: 256
       Timeout: 480
-      ReservedConcurrentExecutions: 1
       Environment:
         Variables:
           OPENAQ_API_KEY: !Ref OpenAqKey

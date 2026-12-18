@@ -237,4 +237,5 @@ async function run() {
   const output = await collectStations(previous, process.env.OPENAQ_API_KEY)
   writeFileSync(file, JSON.stringify(output) + '\n')
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await run()
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  run().catch((error) => { console.error(error); process.exitCode = 1 })

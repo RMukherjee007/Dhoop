@@ -22,8 +22,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    env:
-      USE_AWS: ${{ vars.DHOOP_AWS_COLLECTOR }}
     outputs:
       snapshot: ${{ steps.pack.outputs.snapshot }}
     steps:
@@ -34,28 +32,32 @@ jobs:
         with:
           node-version: '24'
       - name: Configure read-only AWS access
+        id: aws_auth
         if: vars.DHOOP_AWS_COLLECTOR == 'true'
+        continue-on-error: true
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ vars.DHOOP_AWS_READ_ROLE_ARN }}
           aws-region: ${{ vars.DHOOP_AWS_REGION }}
           role-duration-seconds: 900
       - name: Read AWS snapshot
-        if: vars.DHOOP_AWS_COLLECTOR == 'true'
+        id: aws_snapshot
+        if: vars.DHOOP_AWS_COLLECTOR == 'true' && steps.aws_auth.outcome == 'success'
+        continue-on-error: true
         env:
           TABLE: ${{ vars.DHOOP_AWS_TABLE }}
         run: |
           test -n "$TABLE"
           node scripts/read-aws-snapshot.ts "$TABLE" "$RUNNER_TEMP/aws-snapshot.json"
       - name: Preserve previous observations
-        if: vars.DHOOP_AWS_COLLECTOR != 'true'
+        if: steps.aws_snapshot.outcome != 'success'
         run: |
           if git ls-remote --exit-code origin refs/heads/station-data; then
             git fetch --depth=1 origin refs/heads/station-data
             git show FETCH_HEAD:stations.json > "$RUNNER_TEMP/stations.json"
           fi
       - name: Collect public observations
-        if: vars.DHOOP_AWS_COLLECTOR != 'true'
+        if: steps.aws_snapshot.outcome != 'success'
         env:
           OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
         run: |
@@ -63,8 +65,10 @@ jobs:
           node "$GITHUB_WORKSPACE/scripts/refresh-stations.ts"
       - name: Prepare public snapshot
         id: pack
+        env:
+          AWS_READ_OK: ${{ steps.aws_snapshot.outcome == 'success' }}
         run: |
-          if [ "$USE_AWS" = "true" ]; then
+          if [ "$AWS_READ_OK" = "true" ]; then
             node scripts/pack-station-snapshot.ts "$RUNNER_TEMP/aws-snapshot.json" --dynamodb
           else
             node scripts/pack-station-snapshot.ts "$RUNNER_TEMP/stations.json"
