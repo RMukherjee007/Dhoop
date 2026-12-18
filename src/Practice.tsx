@@ -1,3 +1,5 @@
+import { Captain } from './Captain'
+import { readSession, sessionLabel } from './core/team'
 import { FieldMap } from './FieldMap'
 import { local } from './core/geo'
 import { createPortal } from 'react-dom'
@@ -37,8 +39,10 @@ function Practice({ close, from }: { close: () => void; from: number }) {
   const [data, set] = useState<Forecast>()
   const [error, fail] = useState(false)
   const [retry, bump] = useState(0)
-  const [chosen, choose] = useState('')
-  const [day, pick] = useState('')
+  const [invite] = useState(() => readSession(location.search, site))
+  const [chosen, choose] = useState(invite?.time ?? '')
+  const [fieldOverride, selectField] = useState<number | null>(invite?.field ?? null)
+  const [day, pick] = useState(invite?.time.slice(0, 10) ?? '')
   const [manual, save] = useState<(Report | null)[]>([null, null])
   useEffect(() => {
     const id = setInterval(() => tick(Date.now()), 60000)
@@ -99,6 +103,8 @@ function Practice({ close, from }: { close: () => void; from: number }) {
   const choice = top
     ? groundChoice(top, topSun, reports, comparable, now, { origin, distances })
     : null
+  const field = fieldOverride ?? choice?.index ?? 0
+  const unavailable = invite && chosen === invite.time && selected?.time !== invite.time
   const conditions = selected ? outlook(selected) : null
   return (
     <>
@@ -113,6 +119,19 @@ function Practice({ close, from }: { close: () => void; from: number }) {
         <p>Compare one-hour outdoor sessions · All times IST</p>
       </div>
       <div className="air-body">
+        {unavailable && (data || error) && (
+          <div className="air-alert" role="status">
+            <b>
+              {fields[invite.field][0]} · {sessionLabel(invite.time)}
+            </b>
+            <p>
+              {stamp(invite.time) < now
+                ? 'This session has already started or ended.'
+                : 'No forecast for this session.'}{' '}
+              {selected ? 'The options below are for a new practice.' : ''}
+            </p>
+          </div>
+        )}
         {!selected ? (
           <p role="status">
             {error || data
@@ -146,6 +165,11 @@ function Practice({ close, from }: { close: () => void; from: number }) {
                 </button>
               ))}
             </div>
+            {invite && invite.time === selected.time && (
+              <p className="air-note">
+                Shared session · <b>{fields[invite.field][0]}</b> · {sessionLabel(invite.time)}
+              </p>
+            )}
             {choice && (
               <section
                 className={'practice-pick' + (caution(top) ? ' guarded' : '')}
@@ -240,7 +264,16 @@ function Practice({ close, from }: { close: () => void; from: number }) {
             </p>
           </>
         )}
-        <FieldMap stations={stations} now={now} sun={sun} />
+        {selected && (
+          <Captain
+            hour={selected}
+            field={field}
+            select={selectField}
+            sun={sun}
+            invited={invite?.time === selected.time && invite.field === field}
+          />
+        )}
+        <FieldMap field={field} setField={selectField} stations={stations} now={now} sun={sun} />
         <h3>Compare grounds {selected && '· ' + label(selected.time)}</h3>
         <p>
           {!stations
@@ -419,6 +452,21 @@ function Practice({ close, from }: { close: () => void; from: number }) {
 export function AirButton({ pause, from }: { pause: () => void; from: number }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [open, set] = useState(false)
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has('practice')) {
+      set(true)
+      ref.current?.showModal()
+    }
+  }, [])
+  function closePanel() {
+    set(false)
+    const url = new URL(location.href)
+    if (url.searchParams.has('practice')) {
+      url.searchParams.delete('practice')
+      url.searchParams.delete('ground')
+      history.replaceState(null, '', url)
+    }
+  }
   return (
     <>
       <button
@@ -435,7 +483,7 @@ export function AirButton({ pause, from }: { pause: () => void; from: number }) 
         Clear Air
       </button>
       {createPortal(
-        <dialog ref={ref} aria-labelledby="air-title" className="air" onClose={() => set(false)}>
+        <dialog ref={ref} aria-labelledby="air-title" className="air" onClose={closePanel}>
           {open && <Practice from={from} close={() => ref.current?.close()} />}
         </dialog>,
         document.body,

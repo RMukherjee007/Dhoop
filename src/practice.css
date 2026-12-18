@@ -345,3 +345,66 @@ dialog.air {
   text-align: center;
   transform: translateX(-50%);
 }
+.air .captain {
+  background: #f7f8f3;
+  border-radius: 16px;
+  padding: 16px;
+  border: 1px solid #dce5de;
+  margin: 16px 0;
+}
+.air .captain h3 {
+  margin: 6px 0 12px;
+  font-size: 16px;
+}
+.air .team-fields,
+.air .team-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.air .team-fields button {
+  flex-direction: column;
+  text-align: left;
+  align-items: flex-start;
+  background: white;
+  border: 1px solid #d6e2da;
+  gap: 4px;
+}
+.air .team-fields button[aria-pressed='true'] {
+  background: #e1f1eb;
+  border-color: #296858;
+  color: #194c41;
+}
+.air .team-fields span {
+  font-size: 11px;
+  font-weight: 500;
+}
+.air .team-buttons button {
+  gap: 6px;
+  background: #e2e9e5;
+}
+.air .team-buttons .air-action {
+  background: #205b54;
+}
+.air .team-buttons button:disabled {
+  color: #52625b;
+  opacity: 0.7;
+}
+.air .captain .team-warning {
+  color: #8b460c;
+}
+.air .captain p:last-child {
+  font-size: 12px;
+  margin-bottom: 0;
+}
+@media (max-width: 420px) {
+  .air .captain {
+    padding: 11px;
+  }
+  .air .team-buttons {
+    grid-template-columns: 1fr;
+  }
+  .air .team-fields button {
+    font-size: 12px;
+  }
+}

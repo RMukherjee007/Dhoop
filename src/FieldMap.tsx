@@ -7,10 +7,14 @@ import type { Station } from './core/stations'
 import type { Point } from './core/geo'
 
 export function FieldMap({
+  field,
+  setField,
   stations,
   now,
   sun,
 }: {
+  field: number
+  setField: (i: number) => void
   stations?: Station[]
   now: number
   sun: number[]
@@ -24,7 +28,6 @@ export function FieldMap({
     return () => observer.disconnect()
   }, [])
   const [region, setRegion] = useState(false)
-  const [field, setField] = useState(0)
   const [sensor, setSensor] = useState('')
   const fields = grounds[site.id]
   const points = fieldPoints(site)

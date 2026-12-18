@@ -1,12 +1,20 @@
 # ☀️ Dhoop
 
-**Would you walk 22 seconds longer to spend 65 fewer seconds in the shade?**
+**Where should the team practise when winter smog rolls in?**
 
-Dhoop helps students across four IIT campuses choose a sunnier winter walk between classes. Pick two landmarks, a departure time and up to two extra minutes. Dhoop compares nearby paths and shows whether the detour is worth taking.
+Dhoop helps cricket captains compare two grounds, pick an hour and share the plan across four IIT campuses. Between classes, compare the fastest walk with a sunnier route. At IIT Delhi, a 22-second detour can save 65 seconds in shade.
 
-[**Open Dhoop**](https://dhoop.amplify.app/) · [Try the afternoon walk](https://dhoop.amplify.app/?from=1&to=5&budget=2&time=905) · [Compare at noon](https://dhoop.amplify.app/?from=1&to=5&budget=2&time=720) · [Winter Hacks 2026](https://www.wemakedevs.org/aws/winter)
+[**Open Clear Air Window**](https://dhoop.amplify.app/?practice=plan) · [Try the afternoon walk](https://dhoop.amplify.app/?from=1&to=5&budget=2&time=905) · [Compare at noon](https://dhoop.amplify.app/?from=1&to=5&budget=2&time=720) · [Winter Hacks 2026](https://www.wemakedevs.org/aws/winter)
 
 [![The Dhoop planner shows two routes from Central Library to Lecture Hall Complex. The recommended route spends 95% of the walk in sunlight.](docs/dhoop.png)](https://dhoop.amplify.app/)
+
+## Plan a practice in a minute
+
+1. Pick a campus and open **Clear Air**. Compare today and tomorrow in IST.
+2. Review the recommendation, then select an hour. Check the forecast flags and station timestamps. A distant monitor cannot tell two neighbouring grounds apart.
+3. Select ground A or B in **Captain dashboard** or on the map. Confirm pitch access with the campus.
+4. Choose **Copy team link** to share the campus, ground and one-hour slot. Recipients get the latest available forecast and a notice if the session has passed. Manual reports stay private.
+5. **Calendar** downloads a tentative calendar event. Hours with a forecast warning can be shared for review only. Check conditions again before playing.
 
 ## Clear Air Window
 
