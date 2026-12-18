@@ -3,6 +3,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
 import { campuses } from '../src/core/campuses.ts'
 const html = readFileSync('dist/index.html', 'utf8')
+assert.match(html, /http-equiv="Content-Security-Policy"/i, 'Missing production CSP')
+assert.match(html, /name="referrer" content="no-referrer"/i, 'Missing referrer policy')
 const entry = html.match(/src="\/(assets\/index-[^"]+\.js)"/)?.[1]
 assert(entry, 'Missing browser entry')
 const js = readFileSync('dist/' + entry, 'utf8')

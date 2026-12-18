@@ -76,7 +76,7 @@ At [noon](https://dhoop.amplify.app/?from=1&to=5&budget=2&time=720), the fastest
 
 ## What runs on AWS
 
-The [Amplify response headers](customHttp.yml) restrict scripts, framing and network connections. If you enable the optional database, add its reviewed HTTPS origin to `connect-src` before deployment. Amplify manual deployments must include `customHttp.yml` in the uploaded artifacts for these headers to apply.
+Production HTML includes a Content Security Policy and a no-referrer policy. The [custom HTTP header configuration](customHttp.yml) is for Amplify Hosting. Amplify Gen 3 does not read that file, and HTML policies cannot enforce `frame-ancestors`, `X-Frame-Options` or `Permissions-Policy`. Verify actual response headers after deployment. If you enable the optional database, review its HTTPS origin before building.
 
 [AWS Amplify Hosting](https://aws.amazon.com/amplify/) in Mumbai runs the source ZIP through `npm ci` and `npm test && npm run build`. This generates walking graphs and sunlight tables, tests the algorithms, type-checks the app and verifies that all four lazy map modules load from the production bundle. Deployment starts with a manual upload. A separate [GitHub check](.github/workflows/checks.yml) validates release packages on code changes to main. Hourly station updates on the data branch trigger neither build. The browser can then compare departures without calling a routing, weather or map API.
 
