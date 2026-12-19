@@ -80,6 +80,9 @@ export function ranked(stations: Station[], [, lat, lon]: Ground, now: number): 
 export function nearest(stations: Station[], g: Ground, now: number): Reading | null {
   return ranked(stations, g, now)[0] ?? null
 }
+export function hasFreshNearby(stations: Station[], g: Ground, now: number) {
+  return ranked(stations, g, now).some((r) => quality(r, now) === 'Recent & nearby')
+}
 async function readFeed() {
   const backend = import.meta.env.VITE_AIR_BACKEND as AirBackend | null
   if (backend) {

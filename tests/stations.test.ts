@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
-import { nearest, type Station } from '../src/core/stations'
-import { observe, community, recent } from '../scripts/refresh-stations'
+import { hasFreshNearby, nearest, type Station } from '../src/core/stations'
+import { observe, community, recent, needsRecentMeasurementCheck } from '../scripts/refresh-stations'
 import { grounds, quality, compareReports } from '../src/core/practice'
 const now = Date.parse('2026-12-18T07:00:00Z')
 const field = grounds['iit-delhi'][0]
@@ -39,6 +39,14 @@ it('keeps distant readings as context and gives fresh nearby monitors priority',
       now,
     ),
   ).toBeNull()
+})
+it('detects when a campus needs direct upstream collection', () => {
+  expect(hasFreshNearby([a], field, now)).toBe(true)
+  expect(hasFreshNearby([{ ...a, at: now - 3600001 }], field, now)).toBe(false)
+  expect(hasFreshNearby([{ ...a, lat: a.lat + 0.05 }], field, now)).toBe(false)
+  expect(needsRecentMeasurementCheck([a], now)).toBe(false)
+  expect(needsRecentMeasurementCheck([{ ...a, at: now - 3600001 }], now)).toBe(true)
+  expect(needsRecentMeasurementCheck([], now)).toBe(true)
 })
 it('selects only PM2.5 mass sensors and deduplicates by newest timestamp', () => {
   const m = {
