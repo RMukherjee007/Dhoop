@@ -85,6 +85,7 @@ The live air-quality collector uses three AWS services. **Amazon EventBridge Sch
 GitHub Actions assumes a restricted, read-only AWS role through OIDC to retrieve the latest DynamoDB snapshot, then publishes validated public JSON to the `station-data` branch. A separate GitHub job runs at minutes 17 and 47 each hour and falls back to direct collection if AWS access or snapshot retrieval fails. These data updates do not rebuild the site. The browser reads the public snapshot and public weather and air-quality forecasts. It needs no routing, map or AWS API calls.
 
 A separate [GitHub check](.github/workflows/checks.yml) validates release packages on code changes to main. CloudWatch Logs keeps collector logs for three days. The collector stack is managed by CloudFormation. The DynamoDB table remains provisioned after the schedule ends, so review AWS billing and remove unused resources after the demo.
+[AWS Amplify Hosting](https://aws.amazon.com/amplify/) in Mumbai runs the source ZIP through `npm ci` and `npm test && npm run build`. This generates walking graphs and sunlight tables, tests the algorithms, type-checks the app and verifies that all four lazy map modules load from the production bundle. Deployment uses a manual upload. A separate [GitHub check](.github/workflows/checks.yml) validates release packages on code changes to main. Station updates on the data branch trigger neither build. The browser can then compare departures without calling a routing, weather or map API.
 
 ```mermaid
 flowchart LR
