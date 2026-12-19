@@ -26,9 +26,9 @@ Each campus has two candidate grounds linked to OpenStreetMap. The ground compar
 
 **Ground choice.** Comparable readings must still be recent at the proposed start. Otherwise the pick uses potential sunlight, local monitoring coverage, then straight-line distance from the walk start (at least 30 m difference). A convenience pick makes no claim about cleaner air. Observation confidence measures proximity and freshness. Each starts at 50 points and drops toward zero by 10 km or two hours respectively. Reports beyond 5 km or one hour are capped at 49. This score does not measure health risk.
 
-**Station observations.** A [scheduled workflow](.github/workflows/stations.yml) checks all four campuses hourly and publishes a small [JSON snapshot](https://raw.githubusercontent.com/RMukherjee007/Dhoop/station-data/stations.json) on a separate branch. The panel caches it for 15 minutes. It prioritises recent monitors near each ground. Distant or older observations are labelled and the campus forecast fills gaps. Observations expire after 24 hours. A shared sensor never breaks a tie.
+**Station observations.** A scheduled AWS collector checks the feeds every 30 minutes and stores a rolling history and compressed snapshot in private DynamoDB. GitHub Actions reads the snapshot using a restricted OIDC role and publishes a small [JSON snapshot](https://raw.githubusercontent.com/RMukherjee007/Dhoop/station-data/stations.json) on a separate branch. The GitHub workflow runs at minutes 17 and 47 each hour and falls back to direct collection if AWS access or the snapshot read fails. The panel caches the public snapshot for 15 minutes. It prioritises recent monitors near each ground. Distant or older observations are labelled and the campus forecast fills gaps. Observations expire after 24 hours. A shared sensor never breaks a tie.
 
-The collector uses outdoor SDS011 sensors from [Sensor.Community](https://sensor.community/) (ODbL) and, when the repository secret `OPENAQ_API_KEY` is configured, up to four fixed monitors per campus from [OpenAQ](https://docs.openaq.org/) and the named providers. Sensor coverage varies. The workflow uses standard public GitHub Actions runners and skips private repositories. After adding a key, run **Refresh station observations** or wait for the next scheduled run.
+The collector uses outdoor SDS011 sensors from [Sensor.Community](https://sensor.community/) (ODbL) and up to four fixed monitors per campus from [OpenAQ](https://docs.openaq.org/), using the repository secret `OPENAQ_API_KEY`. Sensor coverage varies. The GitHub fallback uses standard public GitHub Actions runners and skips private repositories.
 
 The default build uses the public snapshot and makes no Amplify Data API calls. Rolling station history is retained in that snapshot. Optional database reads require `DHOOP_ENABLE_DATA_API=true`, `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` at build time. The legacy public writer is disabled; use the private DynamoDB collector for new history. The migration in `migrations/20261218103001_restrict_air_writer.sql` also revokes access on databases where the earlier migration was applied. Review backend pricing before provisioning. AWS hosting and database usage can incur charges, and free allowances do not guarantee a zero bill.
 
@@ -36,7 +36,7 @@ The default build uses the public snapshot and makes no Amplify Data API calls. 
 
 **Verify locally.** Run `npm test` and `npm run build` to check the decision scenarios, routing, types and all four production map bundles. The default build has no cloud database dependency. The [Amplify build configuration](amplify.yml) runs tests and builds the static app. Confirm the current deployed revision and account costs in the AWS console before submission.
 
-**Optional AWS collector.** The [SAM stack](infra/aws/README.md) uses EventBridge Scheduler and Lambda to collect observations into private DynamoDB. GitHub Actions reads the snapshot through a restricted OIDC role and publishes it with a short-lived workflow token. A failed refresh preserves the previous public snapshot. The schedule defaults to disabled. Build it locally with `npm run aws:build`. Deployment requires an OIDC provider and a billing review.
+**AWS collector.** The deployed CloudFormation stack uses EventBridge Scheduler and Lambda to collect observations into private DynamoDB. GitHub Actions reads the snapshot through a restricted OIDC role and publishes it with a short-lived workflow token. A failed AWS read falls back to the GitHub collector. The deployed schedule runs every 30 minutes until December 19, 2026 at 18:56 UTC. The generated template defaults to disabled and a 24-hour end time. See the [collector operations guide](infra/aws/README.md) before redeploying. DynamoDB has 1 RCU and 1 WCU with no autoscaling and remains provisioned after the schedule ends, so check billing and clean up unused resources after the demo.
 
 To override the automatic readings, enter comparable reports manually for both grounds. Only distinct stations within 5 km, at most an hour old and within 30 minutes of each other qualify. These are display heuristics, not safety thresholds. Manual reports stay in memory until the dialog closes and work even if forecasts fail.
 
@@ -78,7 +78,7 @@ At [noon](https://dhoop.amplify.app/?from=1&to=5&budget=2&time=720), the fastest
 
 Production HTML includes a Content Security Policy and a no-referrer policy. The [custom HTTP header configuration](customHttp.yml) is for Amplify Hosting. Amplify Gen 3 does not read that file, and HTML policies cannot enforce `frame-ancestors`, `X-Frame-Options` or `Permissions-Policy`. Verify actual response headers after deployment. If you enable the optional database, review its HTTPS origin before building.
 
-[AWS Amplify Hosting](https://aws.amazon.com/amplify/) in Mumbai runs the source ZIP through `npm ci` and `npm test && npm run build`. This generates walking graphs and sunlight tables, tests the algorithms, type-checks the app and verifies that all four lazy map modules load from the production bundle. Deployment starts with a manual upload. A separate [GitHub check](.github/workflows/checks.yml) validates release packages on code changes to main. Hourly station updates on the data branch trigger neither build. The browser can then compare departures without calling a routing, weather or map API.
+[AWS Amplify Hosting](https://aws.amazon.com/amplify/) in Mumbai runs the source ZIP through `npm ci` and `npm test && npm run build`. This generates walking graphs and sunlight tables, tests the algorithms, type-checks the app and verifies that all four lazy map modules load from the production bundle. Deployment uses a manual upload. A separate [GitHub check](.github/workflows/checks.yml) validates release packages on code changes to main. Station updates on the data branch trigger neither build. The browser can then compare departures without calling a routing, weather or map API.
 
 ```mermaid
 flowchart LR
@@ -123,7 +123,7 @@ Open the local URL printed by Vite. The first run generates the map and exposure
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Run the tests, including a sweep of 120 directed trips × 79 departures × 3 budgets |
+| `npm test` | Run 76 tests across 15 files, including a sweep of 120 directed trips × 79 departures × 3 budgets |
 | `npm run check-routes` | Compare one- and three-metre sampling and find examples stable across height assumptions |
 | `npm run build` | Type-check the app and build `dist/` |
 | `npm run preview` | Serve the production build locally |
