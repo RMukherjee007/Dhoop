@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 import { hasFreshNearby, nearest, type Station } from '../src/core/stations'
-import { observe, community, recent, needsRecentMeasurementCheck } from '../scripts/refresh-stations'
+import { observe, community, recent, needsRecentMeasurementCheck, cpcbRows, cpcbTimestamp } from '../scripts/refresh-stations'
 import { grounds, quality, compareReports } from '../src/core/practice'
 const now = Date.parse('2026-12-18T07:00:00Z')
 const field = grounds['iit-delhi'][0]
@@ -83,4 +83,31 @@ it('reads outdoor P2 as PM2.5 and excludes indoor sensors', () => {
   )
   expect(rows).toHaveLength(1)
   expect(rows[0]).toMatchObject({ at: now, pm: 42.3 })
+})
+it('parses CPCB PM2.5 averages with stable station ids and IST timestamps', () => {
+  const rows = cpcbRows([
+    {
+      state: 'Delhi', city: 'Delhi', station: 'Campus monitor', latitude: '28.5455', longitude: '77.193',
+      last_update: '18-12-2026 12:30:00', pollutant_id: 'PM2.5', pollutant_avg: '43', pollutant_unit: 'NA',
+    },
+    {
+      state: 'Delhi', city: 'Delhi', station: 'Campus monitor', latitude: '28.5455', longitude: '77.193',
+      last_update: '18-12-2026 12:30:00', pollutant_id: 'PM10', pollutant_avg: '80',
+    },
+    {
+      state: 'Delhi', city: 'Delhi', station: 'Missing coordinates', last_update: '18-12-2026 12:30:00',
+      pollutant_id: 'PM2.5', pollutant_avg: '43',
+    },
+  ])
+  expect(cpcbTimestamp('18-12-2026 12:30:00')).toBe(now)
+  expect(cpcbTimestamp('31-02-2026 12:30:00')).toBeNaN()
+  expect(rows).toHaveLength(1)
+  expect(rows[0]).toMatchObject({ source: 'CPCB', provider: 'Delhi, Delhi', at: now, pm: 43 })
+  expect(rows[0].id).toMatch(/^cpcb-[a-f0-9]{20}$/)
+  expect(cpcbRows([{
+    state: 'Delhi', city: 'Delhi', station: 'Campus monitor', latitude: 28.5455, longitude: 77.193,
+    last_update: '18-12-2026 12:30:00', pollutant_id: 'PM2.5', pollutant_avg: 44,
+  }])[0].id).toBe(rows[0].id)
+  expect(recent(rows, now)).toHaveLength(1)
+  expect(recent(rows, now + 86400001)).toHaveLength(0)
 })

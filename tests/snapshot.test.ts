@@ -20,3 +20,8 @@ it('cleans history and keeps the latest copy of each station', () => {
   expect(rows).toHaveLength(1)
   expect(rows[0].history).toEqual([[now - 1000, 40], [now, 42]])
 })
+
+it('accepts CPCB source records in the public snapshot schema', () => {
+  const row = { ...station, id: 'cpcb-0123456789abcdef0123', source: 'CPCB' }
+  expect(parseStations([row], now)).toEqual([{ ...row, history: [[now, 42]] }])
+})

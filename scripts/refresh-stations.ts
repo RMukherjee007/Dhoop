@@ -1,4 +1,5 @@
 import { writeFileSync, readFileSync, existsSync, statSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { campuses } from '../src/core/campuses.ts'
 import type { Station } from '../src/core/stations.ts'
@@ -20,6 +21,80 @@ type Community = {
   location: { latitude: string; longitude: string; indoor: number }
   sensor: { id: number; sensor_type: { name: string } }
   sensordatavalues: { value_type: string; value: string }[]
+}
+type CpcbRecord = {
+  country?: string
+  state?: string
+  city?: string
+  station?: string
+  latitude?: string | number
+  longitude?: string | number
+  last_update?: string
+  pollutant_id?: string
+  pollutant_avg?: string | number
+  pollutant_unit?: string
+}
+const cpcbStates: Record<string, string> = {
+  'iit-delhi': 'Delhi',
+  'iit-bombay': 'Maharashtra',
+  'iit-kanpur': 'Uttar_Pradesh',
+  'iit-kharagpur': 'West_Bengal',
+}
+
+function cpcbNumber(value: unknown) {
+  if ((typeof value !== 'string' && typeof value !== 'number') || !String(value).trim()) return NaN
+  const number = Number(value)
+  return Number.isFinite(number) ? number : NaN
+}
+
+// data.gov.in's CPCB timestamps are local Indian time in DD-MM-YYYY HH:mm[:ss].
+export function cpcbTimestamp(value: unknown) {
+  if (typeof value !== 'string') return NaN
+  const text = value.trim()
+  const local = /^(\d{2})-(\d{2})-(\d{4})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(text)
+  if (local) {
+    const [, day, month, year, hour, minute, second = '0'] = local
+    const wall = Date.UTC(+year, +month - 1, +day, +hour, +minute, +second)
+    const date = new Date(wall)
+    if (date.getUTCFullYear() !== +year || date.getUTCMonth() !== +month - 1 ||
+        date.getUTCDate() !== +day || +hour > 23 || +minute > 59 || +second > 59) return NaN
+    return wall - 330 * 60000
+  }
+  // ISO timestamps with an explicit timezone are unambiguous. A timezone-free
+  // ISO timestamp is interpreted as IST, matching the portal's local clock.
+  const iso = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?$/.exec(text)
+  if (iso) {
+    const wall = Date.parse(iso[1] + 'Z')
+    return Number.isFinite(wall) ? wall - 330 * 60000 : NaN
+  }
+  return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(text) ? Date.parse(text) : NaN
+}
+
+export function cpcbRows(records: CpcbRecord[]): Station[] {
+  if (!Array.isArray(records) || records.length > 1000) throw Error('Invalid CPCB feed')
+  return records.flatMap((record) => {
+    if (!record || typeof record !== 'object' || typeof record.pollutant_id !== 'string' ||
+        record.pollutant_id.trim().toLowerCase() !== 'pm2.5') return []
+    const state = typeof record.state === 'string' ? record.state.trim() : ''
+    const city = typeof record.city === 'string' ? record.city.trim() : ''
+    const name = typeof record.station === 'string' ? record.station.trim() : ''
+    const lat = cpcbNumber(record.latitude), lon = cpcbNumber(record.longitude)
+    const pm = cpcbNumber(record.pollutant_avg), at = cpcbTimestamp(record.last_update)
+    if (!state || !city || !name || name.length > 180 || !Number.isFinite(lat) ||
+        !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 ||
+        !Number.isFinite(pm) || pm < 0 || pm > 5000 || !Number.isFinite(at)) return []
+    const id = createHash('sha256').update([state, city, name].join('|').toLowerCase()).digest('hex').slice(0, 20)
+    return [{
+      id: 'cpcb-' + id,
+      source: 'CPCB',
+      provider: city + ', ' + state.replaceAll('_', ' '),
+      name,
+      lat,
+      lon,
+      at,
+      pm,
+    }]
+  })
 }
 export function monitorIds(m: Monitor) {
   return m.sensors
@@ -88,8 +163,8 @@ export function recent(rows: Station[], now: number) {
   const unique = new Map<string, Station>()
   for (const r of rows) {
     if (
-      !r || typeof r.id !== 'string' || !/^(aq|sc)-\d{1,20}$/.test(r.id) ||
-      !['OpenAQ', 'Sensor.Community'].includes(r.source) ||
+      !r || typeof r.id !== 'string' || !/^(?:(?:aq|sc)-\d{1,20}|cpcb-[a-f0-9]{20})$/.test(r.id) ||
+      !['OpenAQ', 'Sensor.Community', 'CPCB'].includes(r.source) ||
       !Number.isFinite(r.pm) ||
       r.pm < 0 || r.pm > 5000 ||
       !Number.isFinite(r.at) ||
@@ -135,7 +210,9 @@ export function historySamples(m: Monitor, sensor: number, samples: Sample[]) {
 export function needsRecentMeasurementCheck(rows: Station[], now: number) {
   return !rows.length || rows.every((r) => !Number.isFinite(r.at) || r.at > now || now - r.at > 3600000)
 }
-export async function collectStations(previous: Station[], key?: string, deadline?: AbortSignal) {
+export async function collectStations(
+  previous: Station[], key?: string, deadline?: AbortSignal, dataGovKey?: string,
+) {
   if (!Array.isArray(previous) || previous.length > 128) throw Error('Invalid previous snapshot')
   const rows: Station[] = [...recent(previous, Date.now())]
   const base = 'https://api.openaq.org/v3/locations'
@@ -215,6 +292,47 @@ export async function collectStations(previous: Station[], key?: string, deadlin
       console.warn(id, 'OpenAQ unavailable')
     }
   }
+  if (dataGovKey) {
+    for (const { center, id } of campuses) {
+      deadline?.throwIfAborted()
+      const state = cpcbStates[id]
+      if (!state) continue
+      try {
+        const params = new URLSearchParams({
+          'api-key': dataGovKey,
+          format: 'json',
+          limit: '1000',
+          offset: '0',
+          'filters[state]': state,
+          'filters[pollutant_id]': 'PM2.5',
+        })
+        const feed = await get<{ records: CpcbRecord[]; status?: string }>(
+          'https://api.data.gov.in/resource/3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69?' + params,
+          undefined,
+          deadline,
+        )
+        if (feed.status && feed.status !== 'ok') throw Error('CPCB API returned an error')
+        if (!Array.isArray(feed.records) || feed.records.length > 1000) throw Error('Invalid CPCB records')
+        const distanceKm = (r: Station) => {
+          const rad = Math.PI / 180
+          const dLat = (r.lat - center.lat) * rad
+          const dLon = (r.lon - center.lon) * rad
+          const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(center.lat * rad) * Math.cos(r.lat * rad) * Math.sin(dLon / 2) ** 2
+          return 12742 * Math.asin(Math.sqrt(a))
+        }
+        const readings = recent(cpcbRows(feed.records), Date.now())
+          .filter((r) => distanceKm(r) <= 25)
+          .sort((a, b) => distanceKm(a) - distanceKm(b))
+          .slice(0, 12)
+        rows.push(...readings)
+        successful++
+        console.log(id, readings.length, 'nearby CPCB readings queried')
+      } catch {
+        console.warn(id, 'CPCB feed unavailable')
+      }
+    }
+  }
   deadline?.throwIfAborted()
   if (!successful) throw Error('No feeds reached')
   const output = rolling(rows, Date.now())
@@ -226,13 +344,14 @@ export async function collectStations(previous: Station[], key?: string, deadlin
       return distance(a.center) <= distance(b.center) ? a : b
     })
     return nearest.center === center
-  }).sort((a, b) => Number(b.source === 'OpenAQ') - Number(a.source === 'OpenAQ') || b.at - a.at).slice(0, 32))
+  }).sort((a, b) => Number(b.source !== 'Sensor.Community') - Number(a.source !== 'Sensor.Community') || b.at - a.at).slice(0, 32))
   console.log(
     output.length,
     'stations within last day, including',
     output.filter((s) => s.source === 'OpenAQ').length,
     'OpenAQ',
   )
+  console.log(output.filter((s) => s.source === 'CPCB').length, 'CPCB')
   if (key && !openFeeds)
     console.warn('No OpenAQ feed reached. Check the repository secret and API status.')
   return bounded
@@ -241,7 +360,9 @@ async function run() {
   const file = 'stations.json'
   if (existsSync(file) && statSync(file).size > 1000000) throw Error('Previous snapshot exceeds size limit')
   const previous: Station[] = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []
-  const output = await collectStations(previous, process.env.OPENAQ_API_KEY)
+  const output = await collectStations(
+    previous, process.env.OPENAQ_API_KEY, undefined, process.env.DATA_GOV_API_KEY,
+  )
   writeFileSync(file, JSON.stringify(output) + '\n')
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)

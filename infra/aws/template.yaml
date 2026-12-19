@@ -6,6 +6,11 @@ Parameters:
     Type: String
     NoEcho: true
     MinLength: 1
+  DataGovApiKey:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Optional data.gov.in API key for CPCB station readings
   GitHubOidcProviderArn:
     Type: String
     Description: ARN of the account's GitHub Actions OIDC provider
@@ -112,6 +117,7 @@ Resources:
       Environment:
         Variables:
           OPENAQ_API_KEY: !Ref OpenAqKey
+          DATA_GOV_API_KEY: !Ref DataGovApiKey
           DHOOP_HISTORY_TABLE: !Ref HistoryTable
       LoggingConfig:
         LogGroup: !Ref CollectorLogGroup
