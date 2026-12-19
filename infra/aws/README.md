@@ -1,6 +1,6 @@
 # AWS station collector
 
-The optional SAM stack collects observations with Lambda and EventBridge Scheduler and stores history and a compressed public snapshot in private DynamoDB. GitHub Actions reads the snapshot through an OIDC role and publishes it to `station-data` using its short-lived workflow token. Lambda has no GitHub credential or public endpoint.
+The deployed station collector is a CloudFormation stack built from the generated inline template described below. It collects observations with Lambda and EventBridge Scheduler and stores history and a compressed snapshot in private DynamoDB. GitHub Actions reads the snapshot through an OIDC role and publishes it to `station-data` using its short-lived workflow token. Lambda has no GitHub credential or public endpoint. `template.yaml` and `npm run aws:build` provide the separate SAM packaging path.
 
 ## Local configuration
 
