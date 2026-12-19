@@ -138,7 +138,7 @@ Open the local URL printed by Vite. The first run generates the map and exposure
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Run 76 tests across 15 files, including a sweep of 120 directed trips × 79 departures × 3 budgets |
+| `npm test` | Run 80 tests across 15 files, including a sweep of 120 directed trips × 79 departures × 3 budgets |
 | `npm run check-routes` | Compare one- and three-metre sampling and find examples stable across height assumptions |
 | `npm run build` | Type-check the app and build `dist/` |
 | `npm run preview` | Serve the production build locally |
