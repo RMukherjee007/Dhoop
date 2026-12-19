@@ -45,3 +45,8 @@ it('only publishes allowlisted fields and valid history', () => {
   expect(clean).not.toHaveProperty('secret')
   expect(clean.history).toEqual([[station.at, 42]])
 })
+
+it('publishes validated CPCB station records with source attribution', () => {
+  const cpcb = { ...station, id: 'cpcb-0123456789abcdef0123', source: 'CPCB' as const }
+  expect(publicSnapshot([cpcb], Date.now())).toEqual([cpcb])
+})

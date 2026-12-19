@@ -485,7 +485,15 @@ function Practice({ close, from }: { close: () => void; from: number }) {
             <a href="https://sensor.community/" target="_blank" rel="noreferrer">
               Sensor.Community
             </a>{' '}
-            (ODbL). Availability varies. A shared reading cannot establish a cleaner ground. With no
+            (ODbL), plus the{' '}
+            <a href="https://data.gov.in/resource/real-time-air-quality-index-various-locations" target="_blank" rel="noreferrer">
+              CPCB real-time feed
+            </a>{' '}
+            published through data.gov.in when `DATA_GOV_API_KEY` is configured. The portal requires
+            an account key, which belongs in the GitHub secret and optional Lambda environment only.
+            CPCB publishes hourly-updated PM2.5 averages; its resource does not document the averaging
+            window. Stale or missing values are excluded. Availability varies. A
+            shared reading cannot establish a cleaner ground. With no
             clear difference in air, sun or coverage, we favour the ground closer to your walk
             start. Confirm pitch access. Forecasts cover the whole campus. We compare two distinct
             reports from the same feed or two manual entries within 5 km and one hour, at most 30

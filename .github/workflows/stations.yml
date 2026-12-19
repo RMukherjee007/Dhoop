@@ -60,6 +60,7 @@ jobs:
         if: steps.aws_snapshot.outcome != 'success'
         env:
           OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+          DATA_GOV_API_KEY: ${{ secrets.DATA_GOV_API_KEY }}
         run: |
           cd "$RUNNER_TEMP"
           node "$GITHUB_WORKSPACE/scripts/refresh-stations.ts"

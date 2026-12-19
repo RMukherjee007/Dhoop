@@ -6,7 +6,7 @@ import { boundedJson } from './boundedJson'
 export type Station = {
   id: string
   name: string
-  source: 'OpenAQ' | 'Sensor.Community'
+  source: 'OpenAQ' | 'Sensor.Community' | 'CPCB'
   provider: string
   lat: number
   lon: number
@@ -18,7 +18,7 @@ export type Reading = Report & Pick<Station, 'id' | 'provider' | 'source'>
 export function valid(s: Station, now: number) {
   return (
     s &&
-    ['OpenAQ', 'Sensor.Community'].includes(s.source) &&
+    ['OpenAQ', 'Sensor.Community', 'CPCB'].includes(s.source) &&
     [s.id, s.name, s.provider].every((v) => typeof v === 'string' && v.trim() && v.length <= 180) &&
     Number.isFinite(s.lat) &&
     Number.isFinite(s.lon) &&

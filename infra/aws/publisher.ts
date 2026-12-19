@@ -11,8 +11,8 @@ export function publicSnapshot(rows: Station[], now: number): Station[] {
   const ids = new Set<string>()
   return rows.map((s) => {
     if (
-      !s || typeof s !== 'object' || !/^(aq|sc)-\d{1,20}$/.test(s.id) || ids.has(s.id) ||
-      !['OpenAQ', 'Sensor.Community'].includes(s.source) ||
+      !s || typeof s !== 'object' || !/^(?:(?:aq|sc)-\d{1,20}|cpcb-[a-f0-9]{20})$/.test(s.id) || ids.has(s.id) ||
+      !['OpenAQ', 'Sensor.Community', 'CPCB'].includes(s.source) ||
       ![s.name, s.provider].every((v) => typeof v === 'string' && v.trim() && v.length <= 180 && !/[\x00-\x1f\x7f]/.test(v)) ||
       !Number.isFinite(s.lat) || Math.abs(s.lat) > 90 || !Number.isFinite(s.lon) || Math.abs(s.lon) > 180 ||
       !Number.isFinite(s.pm) || s.pm < 0 || s.pm > 5000 || !Number.isFinite(s.at) || s.at > now || now - s.at > 86400000

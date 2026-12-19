@@ -27,6 +27,7 @@ export async function inlineTemplate(end = new Date(Date.now() + 86400000).toISO
     Description: 'Dhoop bounded station collector',
     Parameters: {
       OpenAqKey: { Type: 'String', NoEcho: true, MinLength: 1, Description: 'OpenAQ API key' },
+      DataGovApiKey: { Type: 'String', NoEcho: true, Default: '', Description: 'Optional data.gov.in API key for CPCB station readings' },
       ScheduleEndUtc: { Type: 'String', Default: end, AllowedPattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' },
       ScheduleState: { Type: 'String', Default: 'DISABLED', AllowedValues: ['DISABLED', 'ENABLED'] },
       ExistingGitHubOidcProviderArn: {
@@ -93,7 +94,10 @@ export async function inlineTemplate(end = new Date(Date.now() + 86400000).toISO
           Handler: 'index.handler', Architectures: ['arm64'], MemorySize: 256, Timeout: 480,
           Role: arn('CollectorRole'),
           Code: { ZipFile: code },
-          Environment: { Variables: { OPENAQ_API_KEY: ref('OpenAqKey'), DHOOP_HISTORY_TABLE: ref('HistoryTable') } },
+          Environment: { Variables: {
+            OPENAQ_API_KEY: ref('OpenAqKey'), DATA_GOV_API_KEY: ref('DataGovApiKey'),
+            DHOOP_HISTORY_TABLE: ref('HistoryTable'),
+          } },
           LoggingConfig: { LogGroup: ref('Logs') },
         },
       },
