@@ -132,6 +132,9 @@ export function historySamples(m: Monitor, sensor: number, samples: Sample[]) {
       })),
   )
 }
+export function needsRecentMeasurementCheck(rows: Station[], now: number) {
+  return !rows.length || rows.every((r) => !Number.isFinite(r.at) || r.at > now || now - r.at > 3600000)
+}
 export async function collectStations(previous: Station[], key?: string, deadline?: AbortSignal) {
   if (!Array.isArray(previous) || previous.length > 128) throw Error('Invalid previous snapshot')
   const rows: Station[] = [...recent(previous, Date.now())]
@@ -181,10 +184,14 @@ export async function collectStations(previous: Station[], key?: string, deadlin
           deadline?.throwIfAborted()
           const latest = (await get<{ results: Latest[] }>(base + '/' + m.id + '/latest', key, deadline)).results
           if (!Array.isArray(latest) || latest.length > 1000) throw Error('Invalid OpenAQ readings')
-          rows.push(...observe(m, latest))
-          const sensor = latest.find((r) => monitorIds(m).includes(r.sensorsId))?.sensorsId
-          const prior = rows.find((r) => r.id === 'aq-' + m.id)
-          if (sensor && !prior?.history?.some(([at]) => at < Date.now() - 3 * 3600000)) {
+          const latestRows = observe(m, latest)
+          rows.push(...latestRows)
+          const sensors = monitorIds(m)
+          const sensor = latest.find((r) => sensors.includes(r.sensorsId))?.sensorsId ?? sensors[0]
+          // OpenAQ's /latest is not guaranteed to include the newest ingested
+          // measurement. Check the bounded 24-hour series only when /latest is
+          // missing or older than the app's one-hour evidence window.
+          if (sensor && needsRecentMeasurementCheck(latestRows, Date.now())) {
             const to = Date.now()
             const params = new URLSearchParams({
               datetime_from: new Date(to - 86400000).toISOString(),
