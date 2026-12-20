@@ -4,6 +4,7 @@ import { ist, quality, stamp } from './practice'
 import { freshSnapshot, type AirBackend } from './airBackend'
 import { boundedJson } from './boundedJson'
 export type Station = {
+  pipeline?: 'dynamodb' | 'direct' | 'previous'
   id: string
   name: string
   source: 'OpenAQ' | 'Sensor.Community' | 'CPCB'

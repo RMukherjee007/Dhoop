@@ -8,6 +8,8 @@ on:
     paths:
       - '.github/workflows/stations.yml'
       - 'scripts/refresh-stations.ts'
+      - 'scripts/campus-snapshot.ts'
+      - 'src/core/grounds.ts'
       - 'scripts/pack-station-snapshot.ts'
       - 'scripts/publish-stations.ts'
       - 'scripts/read-aws-snapshot.ts'
@@ -50,30 +52,23 @@ jobs:
           test -n "$TABLE"
           node scripts/read-aws-snapshot.ts "$TABLE" "$RUNNER_TEMP/aws-snapshot.json"
       - name: Preserve previous observations
-        if: steps.aws_snapshot.outcome != 'success'
+        continue-on-error: true
         run: |
           if git ls-remote --exit-code origin refs/heads/station-data; then
             git fetch --depth=1 origin refs/heads/station-data
-            git show FETCH_HEAD:stations.json > "$RUNNER_TEMP/stations.json"
+            git show FETCH_HEAD:stations.json > "$RUNNER_TEMP/previous.json"
           fi
-      - name: Collect public observations
-        if: steps.aws_snapshot.outcome != 'success'
+      - name: Resolve campus coverage
         env:
+          AWS_READ_OK: ${{ steps.aws_snapshot.outcome == 'success' }}
           OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
           DATA_GOV_API_KEY: ${{ secrets.DATA_GOV_API_KEY }}
         run: |
           cd "$RUNNER_TEMP"
-          node "$GITHUB_WORKSPACE/scripts/refresh-stations.ts"
+          node "$GITHUB_WORKSPACE/scripts/campus-snapshot.ts"
       - name: Prepare public snapshot
         id: pack
-        env:
-          AWS_READ_OK: ${{ steps.aws_snapshot.outcome == 'success' }}
-        run: |
-          if [ "$AWS_READ_OK" = "true" ]; then
-            node scripts/pack-station-snapshot.ts "$RUNNER_TEMP/aws-snapshot.json" --dynamodb
-          else
-            node scripts/pack-station-snapshot.ts "$RUNNER_TEMP/stations.json"
-          fi
+        run: node scripts/pack-station-snapshot.ts "$RUNNER_TEMP/stations.json"
   publish:
     needs: refresh
     if: needs.refresh.outputs.snapshot != ''

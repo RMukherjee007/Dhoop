@@ -22,6 +22,8 @@ export function publicSnapshot(rows: Station[], now: number): Station[] {
       id: s.id, name: s.name, provider: s.provider, source: s.source,
       lat: s.lat, lon: s.lon, pm: s.pm, at: s.at,
     }
+    if (s.pipeline === 'dynamodb' || s.pipeline === 'direct' || s.pipeline === 'previous')
+      clean.pipeline = s.pipeline
     if (Array.isArray(s.history)) {
       clean.history = s.history.slice(-96).filter((p): p is [number, number] =>
         Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) &&
@@ -66,7 +68,7 @@ export async function syncSnapshot(
     method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' },
     redirect: 'error', signal: AbortSignal.timeout(12000),
     body: JSON.stringify({
-      message: 'Refresh campus observations from AWS Lambda', branch, sha: file.sha,
+      message: 'Refresh campus observations', branch, sha: file.sha,
       content: Buffer.from(content).toString('base64'),
     }),
   })
