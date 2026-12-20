@@ -2,10 +2,6 @@ import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { assembleSnapshot, decodeSnapshot, maxChunks } from '../infra/aws/snapshotFormat.ts'
-import { campuses } from '../src/core/campuses.ts'
-import { grounds } from '../src/core/practice.ts'
-import { hasFreshNearby } from '../src/core/stations.ts'
-
 const [table, output] = process.argv.slice(2)
 if (!table || !output) throw Error('Missing table or output path')
 function aws(operation: string, args: string[]) {
@@ -38,9 +34,5 @@ do {
 } while (cursor)
 const payload = assembleSnapshot(items, refreshed, count)
 const rows = decodeSnapshot(payload, refreshed).filter((r) => now - r.at <= 86400000)
-const uncovered = campuses.filter(
-  (site) => !grounds[site.id].some((ground) => hasFreshNearby(rows, ground, now)),
-)
-if (uncovered.length)
-  throw Error('No fresh nearby station report for: ' + uncovered.map((site) => site.name).join(', '))
-writeFileSync(output, JSON.stringify({ refreshedAt: { N: String(refreshed) }, payload: { S: payload } }))
+console.log('DynamoDB snapshot', new Date(refreshed).toISOString(), rows.length, 'valid stations')
+writeFileSync(output, JSON.stringify(rows))

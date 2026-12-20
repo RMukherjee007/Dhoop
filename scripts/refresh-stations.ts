@@ -212,13 +212,14 @@ export function needsRecentMeasurementCheck(rows: Station[], now: number) {
 }
 export async function collectStations(
   previous: Station[], key?: string, deadline?: AbortSignal, dataGovKey?: string,
+  sites = campuses,
 ) {
   if (!Array.isArray(previous) || previous.length > 128) throw Error('Invalid previous snapshot')
   const rows: Station[] = [...recent(previous, Date.now())]
   const base = 'https://api.openaq.org/v3/locations'
   let successful = 0,
     openFeeds = 0
-  for (const { center, id } of campuses) {
+  for (const { center, id } of sites) {
     deadline?.throwIfAborted()
     const point = center.lat + ',' + center.lon
     try {
@@ -293,7 +294,7 @@ export async function collectStations(
     }
   }
   if (dataGovKey) {
-    for (const { center, id } of campuses) {
+    for (const { center, id } of sites) {
       deadline?.throwIfAborted()
       const state = cpcbStates[id]
       if (!state) continue
